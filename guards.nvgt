@@ -37,6 +37,7 @@ array<int> g_gpoison;
 array<int> g_glkx;
 array<int> g_glky;
 int g_guard_count = 0;
+bool g_guard_yell = false;   // 守卫第一次喊人 → 由主循环播 r17「快跑」
 int g_guard_alert = 0;
 int g_detect_range = 1;
 int g_guard_difficulty = 1;
@@ -282,6 +283,7 @@ void guards_call_help(int how_many) {
 		g_gy[i] = ny;
 		g_gstate[i] = GSTATE_FIGHT;
 		g_guard_alert++;
+		g_guard_yell = true;
 		called++;
 	}
 }

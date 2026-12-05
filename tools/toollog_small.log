@@ -1,0 +1,38 @@
+i1 | The key to the vault.
+i2 | a master key.
+i3 | an authorized shutdown car.
+nchest | A chest.
+nnothing | Nothing.
+ncdoor | closed door.
+ncldoor | A locked door.
+nodoor | an open door.
+npannel1 | <missing>
+npanel1 | the control panel.
+nmachine | The cloning machine.
+nlaser | a laser gun.
+nreflector | Bullet reflector.
+nmissile | a remote-controlled missile launcher.
+nrmissile | the remains of a remote-controlled missile.
+nglmissile | a launch remote-controlled missile.
+nbomb | remains of a bomb.
+nguard | of a tool guard.
+ngkey | A patrol guard holding a master key.
+nhealth | A health pack.
+nportal | Portal passage.
+nwall | of all
+ncmine | the Mind Control Center.
+ngmine | of my guard.
+nbrutus | James Brutus.
+nmunawar | Voodoo art
+npos1 | the mind control center is to the
+npos2 | The vault is to the...
+npos3 | The chest is put up.
+npos4 | the control panel is data.
+npos5 | the cloning machine is designed.
+npos6 | the door to the supply room is to the
+nsavegame3 | Your game has been successfully saved.
+nloadsuccessful | No successful
+nbuyamunition1 | Buy ammunition. Enter the amount of ammunition you wish to buy. All ammunition is priced at 5 points per unit. When you are finished typing, press Enter. Press Escape to cancel or exit this mode.
+nbuyamunition2 | You do not have enough points to purchase.
+nbuyamunition3 | Units of ammunition
+DONE

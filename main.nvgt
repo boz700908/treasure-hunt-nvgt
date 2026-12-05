@@ -49,6 +49,10 @@ bool g_quit = false;
 bool g_dead = false;
 bool g_won = false;
 bool g_brutus_dead = false;
+bool g_health_warned = false;
+bool g_seen_supply = false;
+bool g_seen_panel = false;
+bool g_seen_weaponry = false;
 bool g_escaping = false;          // 炸掉机器后要在 90 秒内逃回起点（原版 DoIfEscapingFromBomb）
 int g_escape_seconds = 0;
 
@@ -171,6 +175,11 @@ void new_game_state() {
 	g_brutus_dead = false;
 	g_escaping = false;
 	g_escape_seconds = 0;
+	g_health_warned = false;
+	g_seen_supply = false;
+	g_seen_panel = false;
+	g_seen_weaponry = false;
+	g_guard_yell = false;
 	g_panel_done = false;
 	g_has_key = false;
 	g_has_card = false;
@@ -257,8 +266,8 @@ void report_inventory() {
 	en += ".";
 	zh += "。";
 	if (g_has_masterkey) { en += " You have the master key."; zh += "你有万能钥匙。"; }
-	if (g_has_key) { en += " You have the vault key."; zh += "你有金库钥匙。"; }
-	if (g_has_card) { en += " You have the shutdown card."; zh += "你有关机卡。"; }
+	if (g_has_key) { en += " You have the key to the vault."; zh += "你有金库钥匙。"; }
+	if (g_has_card) { en += " You have the authorized shutdown card."; zh += "你有关机卡。"; }
 	say_seq(T(en, zh));
 }
 
@@ -356,6 +365,7 @@ void die(const string &in reason) {
 	g_dead = true;
 	say(reason, true);
 	sfx("sounds/chardie.wav");
+	radio(12);   // 原版 725：总部在喊你
 	music_stop();
 	wait(1200);
 	say_seq("You have died. Press enter to return to the main menu.");
@@ -366,7 +376,7 @@ void die(const string &in reason) {
 void win_game() {
 	g_won = true;
 	say("Congratulations, you win!", true);
-	radio(18);
+	radio(11);   // 原版 5508：接你走的直升机
 	sfx("sounds/won.mp3");
 	music_stop();
 	wait(1500);
@@ -425,7 +435,7 @@ void enter_cell(int x, int y) {
 		else if (!g_machine_off)
 			say("The cloning machine is running. Do not get too close.", true);
 	} else if (c == C_MINECONTROL) {
-		say("This is the mine control center. Destroy it to disable the mine field.", true);
+		say("This is the Mind Control Center. Destroy it to disable the mine field.", true);
 	} else if (c == C_PASSAGE) {
 		sfx("sounds/passageopening.wav");
 		say("You feel air moving. There is a hidden passage here.", true);
@@ -604,7 +614,7 @@ void open_chest(int x, int y) {
 	g_points += 50;
 	sfx("sounds/obtain.wav");
 	say("You open the chest and take the key to the vault.", true);
-	radio(6);
+	radio(5);
 }
 
 void open_vault(int x, int y) {
@@ -622,8 +632,6 @@ void open_vault(int x, int y) {
 	g_points += 100;
 	sfx("sounds/openvault.wav");
 	say("You unlock the vault and take the shutdown card.", true);
-	radio(7);
-	radio(8);
 }
 
 void use_panel() {
@@ -777,8 +785,7 @@ void blow_machine() {
 	g_points += 500;
 	sfx("sounds/bigblast.wav");
 	say("The explosion tears the cloning machine apart.", true);
-	radio(15);
-	radio(16);
+	radio(10);   // 原版 2546：布鲁图斯的实验体出现
 	// 原版：炸完机器要逃回起点，超时会被埋在里面
 	g_escaping = true;
 	g_escape_seconds = 90;
@@ -790,8 +797,8 @@ void destroy_mine_control() {
 	g_mines_dead = true;
 	g_points += 200;
 	sfx("sounds/bigblast.wav");
-	say("The mine control center explodes. The mine field goes quiet.", true);
-	radio(12);
+	say("The Mind Control Center explodes. The mine field goes quiet.", true);
+	radio(4);
 	// 原版：雷区控制中心被毁后，整片雷区变成水域，玩家必须潜水穿过去
 	for (int y = 1; y <= MAP_H; y++)
 		for (int x = 1; x <= MAP_W; x++)
@@ -1298,10 +1305,10 @@ void buy_ammo(int slot = -1) {
 void start_brutus_fight() {
 	if (g_brutus_stage != 0) return;
 	g_brutus_stage = 1;
+	radio(6);   // 原版 808：最后一战开始「找掩体」
 	guards_brutus_spawn(7000);   // 原版 0x1B58
-	radio(13);
-	radio(14);
 	narrate("sounds/talk2brutus.wav", g_lang == 1 ? brutus_line_zh(5) : "");   // 原版 TalkToBrutusSound
+	radio(7);   // 原版 1160：对话之后「那好像是布鲁图斯」
 	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
 }
 
@@ -1324,7 +1331,6 @@ void brutus_died() {
 		g_brutus_dead = true;
 		narrate("sounds/brutusdietalk.wav", g_lang == 1 ? brutus_line_zh(6) : "");   // 原版 KillBrutusSound
 		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
-		radio(15);
 		say_seq("The cloning machine is still running. Blow it up.");
 	}
 }
@@ -1391,6 +1397,41 @@ void tick_target_beep() {
 		g_target_beep_timer.restart();
 		sfx("sounds/target.wav");
 	}
+}
+
+// 输血：血量 ≤30 时总部只提醒一次（原版 745 行 WarnedOfHealth）
+void tick_health_warning() {
+	if (g_dead || g_won) return;
+	if (g_health <= 30 && !g_health_warned) {
+		g_health_warned = true;
+		radio(16);
+	}
+	if (g_health > 30) g_health_warned = false;
+}
+
+// 走进三个房间各提示一次（原版 TSSRooms：r13/r14/r15）
+void tick_rooms() {
+	int x = g_px;
+	int y = g_py;
+	// 补给室 42..47 × 180..190
+	if (x > 42 && x < 48 && y > 180 && y < 190) {
+		if (!g_seen_supply) { g_seen_supply = true; radio(13); }
+	} else g_seen_supply = false;
+	// 面板室 310..400 × 321..400
+	if (x > 310 && x < 400 && y > 321 && y < 400) {
+		if (!g_seen_panel) { g_seen_panel = true; radio(14); }
+	} else g_seen_panel = false;
+	// 武器库 220..270 × 172..230
+	if (x > 220 && x < 270 && y > 172 && y < 230) {
+		if (!g_seen_weaponry) { g_seen_weaponry = true; radio(15); }
+	} else g_seen_weaponry = false;
+}
+
+// 守卫第一次喊人时喊「快跑」（原版 chall.vb 571 的 r17，50% 概率）
+void tick_guard_yell() {
+	if (!g_guard_yell) return;
+	g_guard_yell = false;
+	if (guard_rand(2) == 0) radio(17);
 }
 
 // 逃生倒计时（原版 DoIfEscapingFromBomb / EBomb = 90）
@@ -1672,8 +1713,7 @@ void password_pad() {
 			g_points += 50;
 			sfx("sounds/panel.wav");
 			say("The panel accepts the code. You are validated.", true);
-			radio(3);
-			radio(4);
+			radio(3);   // 原版 844：干得好，去解决雷区控制中心
 			return;
 		}
 		if (entered != "kill" && entered != "killall" && entered != "killall!" &&
@@ -1925,6 +1965,9 @@ void play_game() {
 		tick_target_beep();
 		tick_supply();
 		tick_escape();
+		tick_health_warning();
+		tick_rooms();
+		tick_guard_yell();
 		handle_touch_gestures();
 		if (g_bar_pick >= 0) {
 			int bar = g_bar_pick;
