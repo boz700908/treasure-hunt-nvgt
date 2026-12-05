@@ -1124,6 +1124,7 @@ void in_game_menu() {
 
 void main_menu() {
 	g_quit = false;
+	music_play("sounds/menus.wav", true);
 	while (!g_quit) {
 		array<string> items;
 		items.insert_last("Start new game");
@@ -1136,13 +1137,17 @@ void main_menu() {
 		int r = menu_choose("Treasure Hunt", items);
 		if (r == 0) {
 			g_difficulty = choose_difficulty();
+			music_stop();                 // 进游戏前先把菜单音乐停掉
 			new_game_state();
 			play_game();
+			music_play("sounds/menus.wav", true);   // 回到菜单再开
 		} else if (r == 1) {
 			int slot = choose_save_slot();
 			if (slot > 0 && file_exists(save_path_for(slot)) && load_from_text(file_get_contents(save_path_for(slot)))) {
 				g_save_slot = slot;
+				music_stop();
 				play_game();
+				music_play("sounds/menus.wav", true);
 			} else if (slot > 0) say("There is no saved game.", true);
 		} else if (r == 2) {
 			show_help();
@@ -2306,13 +2311,42 @@ void main() {
 		alert("Treasure Hunt", "mapdata could not be loaded. Put it next to the script.");
 		exit();
 	}
-	music_play("sounds/menus.wav", true);
-	// 开场顺序照原版：logo 音 → 剧情录音（trailers/storyline.mp3，真人配音）→ 版权提示 → 等确认
-	sfx("sounds/logo.wav");
-	wait(900);
-	narrate("sounds/trailers/storyline.mp3", g_lang == 1 ? story_zh() : "");
-	say(T(intro_audio_text(), intro_audio_zh()) + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
-	wait_confirm();
+	// 开场顺序照原版，且一次只响一样：
+	//   logo 音（播完）→ 剧情录音（可按键跳过，跳过或播完都会停）→ 版权提示 → 主菜单音乐
+	music_stop();
+	// logo 音有 10.75 秒：等它真的播完（或按键跳过）再放剧情，避免两路叠在一起
+	int logo_slot = narrate_start("sounds/logo.wav", "");
+	uint64 logo_t0 = ticks();
+	while (narrate_playing(logo_slot) && ticks() - logo_t0 < 12000) {
+		wait(20);
+		try { poll_pointer(); } catch { }
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+		if (key_pressed(KEY_SPACE) || key_pressed(KEY_RETURN) || key_pressed(KEY_ESCAPE)) break;
+		if (tg_pending() > 0) break;
+	}
+	narrate_stop(logo_slot);
+	tg_clear();
+	int story_slot = -1;
+	if (file_exists("sounds/trailers/storyline.mp3"))
+		story_slot = narrate_start("sounds/trailers/storyline.mp3", g_lang == 1 ? story_zh() : "");
+	if (story_slot < 0)
+		say(T(intro_audio_text(), intro_audio_zh()), true);
+	say(T("Press space or enter to skip.", "按空格或回车跳过。"), true);
+	// 等：按键/触摸 → 立刻停剧情音；录音自己播完 → 继续
+	while (true) {
+		wait(20);
+		try { poll_pointer(); } catch { }
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+		if (key_pressed(KEY_SPACE) || key_pressed(KEY_RETURN) || key_pressed(KEY_ESCAPE)) break;
+		if (tg_pending() > 0) break;
+		if (story_slot >= 0 && !narrate_playing(story_slot)) break;
+	}
+	narrate_stop(story_slot);
+	tg_clear();
 	main_menu();
 	music_stop();
 }

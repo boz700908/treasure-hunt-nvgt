@@ -206,10 +206,7 @@ void finger_finish(int slot, float x, float y, uint64 now) {
 	if (f_count > 0) f_count--;
 
 	// 面板 / 动作条
-	if (g_panel_active && s_max_fingers > 1) {   // 面板里多指 = 组合手势（双指返回）
-		s_taps++;
-		return;
-	}
+	if (g_panel_active && s_max_fingers > 1) s_taps++;   // 多指只记点击（双指返回在 session_finish 处理），不影响单指滑动
 	if (g_panel_active) {
 		if (maxd > TG_SWIPE_DIST && abs(y - sy) > abs(x - sx)) {
 			if (y < sy) g_panel_swipe = 1;
@@ -293,7 +290,10 @@ void session_finish(uint64 now) {
 }
 
 // ---- 输入入口（引擎事件 / 鼠标兜底 / 自检都走这里）----
+bool g_raw_seen = false;   // 收到过原始触摸后，永久关掉鼠标兜底（避免同一次触摸被算成两根手指）
+
 void touch_mark_raw() {
+	g_raw_seen = true;
 	t_last_raw = ticks();
 	t_last_input = t_last_raw;
 	raw_locked = true;      // 原始触摸可用 → 关掉鼠标兜底，避免同一次滑动被算两遍
@@ -427,6 +427,7 @@ void poll_pointer() {
 	int w = get_window_width();
 	int h = get_window_height();
 	if (w <= 0 || h <= 0) return;
+	if (g_raw_seen) return;   // 已经收到过真正的触摸事件：鼠标兜底永久关闭
 	bool isdown = false;
 	try { isdown = mouse_down(1); } catch { return; }
 	float nx = MOUSE_ABSOLUTE_X / float(w);

@@ -90,6 +90,24 @@ void narrate(const string &in wav, const string &in subtitle) {
 	if (subtitle != "") say_seq(subtitle);
 }
 
+// 可控制的剧情音（开场 8 分钟剧情用）：返回槽位，能停、能查是否还在播
+int narrate_start(const string &in wav, const string &in subtitle) {
+	int slot = -1;
+	if (@g_sfx != null) { try { slot = g_sfx.play_stationary(wav, false); } catch { slot = -1; } }
+	if (subtitle != "") say_seq(subtitle);
+	return slot;
+}
+
+void narrate_stop(int slot) {
+	if (@g_sfx == null || slot < 0) return;
+	try { g_sfx.destroy_sound(slot); } catch { }
+}
+
+bool narrate_playing(int slot) {
+	if (@g_sfx == null || slot < 0) return false;
+	try { return g_sfx.sound_is_playing(slot); } catch { return false; }
+}
+
 void tick_subtitle() {
 }
 
