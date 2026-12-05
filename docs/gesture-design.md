@@ -96,10 +96,60 @@
 - 手机振动不可用（NVGT 无接口），触感反馈只能靠极短音效。
 - 手势与“读屏浏览模式”存在天然冲突：玩家在浏览界面时需要 TalkBack，在游戏时需要原始触摸。方案里用“一局开始就切换到游戏手势模式”来规避。
 
+
+## 七、触摸浏览的暂停 / 恢复（解决“抢手指”的正解）
+
+你给的资料正好掐住了本方案最关键的一环：**只要能让读屏暂停触摸浏览，单指手势就能正常工作，而且读屏语音仍然可以给游戏朗读。**
+
+### 5 家读屏的接口（来自你给的文件，原样登记）
+
+| 读屏 | 暂停 | 恢复 | 备注 |
+| --- | --- | --- | --- |
+| 天坦 | 广播 `net.tatans.talkback.action_touch_exploration_stop` + 字符串参数 `android.intent.extra.PACKAGE_NAME`（未申请时用 `com.happydqy`） | 广播 `...action_touch_exploration_start`，参数同上 | 需要包名标识；暂停/恢复用同一个值 |
+| 解说 | 广播 `com.nirenr.talkman.ACTION_DISENABLED_FEEDBACK`（注意 DISENABLED 拼写） | 广播 `com.nirenr.talkman.ACTION_ENABLED_FEEDBACK` | 无参数；可能同时影响语音反馈 |
+| 保益（voiceback） | 广播 `android.intent.action.voiceback_close_barrier` | 广播 `android.intent.action.voiceback_open_barrier` | 是否被所用版本接收需实测 |
+| 点明 | `startService`，Action `com.dianming.phoneapp.SpeakServiceForApp`，int 参数 `TouchExplorationMode = 128` | 同一个服务，`TouchExplorationMode = 129` | 隐式服务，取决于系统与版本 |
+| SuperFree | 广播 `com.android.talkback.SuperFree.USER_ACTION`，布尔参数 `super_free_enabled = false` | 同一广播，`super_free_enabled = true` | 接收端未确认，不代表官方 TalkBack |
+
+> 重要：**发送成功 ≠ 状态已改变**。各家都可能因版本/权限静默忽略。
+
+### 怎么从 NVGT 里发这些 Intent？两条路
+
+NVGT 的脚本层只有 `android_show_toast`、`android_request_permission`、`android_send_back_button` 三个安卓函数，
+**没有**发送广播 / 启动服务的接口。所以只有两种做法：
+
+**路线甲：写一个小原生插件（自动暂停/恢复）**
+- 用 NDK 编译一个约百来行的 `nvgt_androidintent.so`，导出脚本函数：
+  - `bool android_broadcast(string action, string extra_key = "", string extra_value = "")`
+  - `bool android_broadcast_bool(string action, string extra_key, bool value)`
+  - `bool android_start_service_int(string action, string extra_key, int value)`
+  - `bool android_pause_touch_exploration(bool pause)`（按顺序依次尝试上面 5 家，返回“至少发出了一条”）
+- 实现要点：插件里 `JNI_GetCreatedJavaVMs()` 拿到 JavaVM → `ActivityThread.currentApplication()` 反射拿 Context →
+  构造 `Intent` 调 `sendBroadcast` / `startService`。纯 JNI，不依赖 NDK 的 Java 头。
+- 打包：`.so` 放进 NVGT 的 Android 库目录，脚本写 `#pragma plugin nvgt_androidintent`，
+  打包器会把它复制进 APK 的 `lib/arm64-v8a/`（已确认 NVGT 的 Android 打包器会这么做）。
+- 游戏行为：进入一局 → 暂停触摸浏览；回菜单 / 退出 / 切后台 → 恢复。
+- 代价：服务器要装 **Android NDK**（约 2 GB），而这套东西**只能在你的真机上验证**，我这边无法测试。
+
+**路线乙：不写原生代码，玩家手动暂停**
+- 各家读屏都有自己的“暂停触摸浏览”入口（快手势 / 读屏菜单 / 快捷方式）。
+- 游戏进场时只播一句提示：“建议先暂停触摸浏览，手势会更灵敏”，并在菜单里保留“手势说明”页。
+- 代价：每次开局要手动一次；好处是零风险、立刻能用。
+
+**路线丙（兜底）：多指手势**
+- 触摸浏览没暂停时，用双指/三指手势（方案 B），不依赖任何原生代码。
+
+### 建议的组合
+
+1. 先做 **路线乙 + 方案 A 单指手势 + 手势说明页**（能立刻用）；
+2. 再做 **路线甲**（自动暂停/恢复），失败时自动回落路线乙的提示；
+3. **路线丙** 只作为“触摸浏览暂停失败”时的提示项，不做主路径（多指手势在不同读屏上行为差异太大）。
+
 ---
 
 请选一个档位，我按它实现：
 
-- **档位 1（推荐）**：L2 方案 A + “手势说明”页（只做手势，TalkBack 关闭时使用），最快、最像音频游戏。
-- **档位 2**：L2 方案 A + B（自动检测 TalkBack，双指模式兜底），体验最完整。
-- **档位 3**：再加上 L3 屏幕按钮（对 TalkBack 最稳，但操作最慢）。
+- **档位 1（推荐，零原生代码）**：方案 A 单指手势 + 手势说明页 + 进场提示“请先暂停触摸浏览”。
+- **档位 2（全自动）**：档位 1 + 原生插件自动暂停/恢复触摸浏览（需要 NDK，需你真机验证）。
+- **档位 3**：档位 2 + 多指手势兜底（触摸浏览暂停失败时仍可玩）。
+- **档位 4**：再加 L3 屏幕按钮（对读屏最稳，但操作最慢）。
