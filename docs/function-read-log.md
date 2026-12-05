@@ -9,12 +9,12 @@
 | chall.vb | `Activate` | 10 | 37 | 已读·对齐 |
 | chall.vb | `ChallDied` | 70 | 88 | 已读·对齐 |
 | chall.vb | `ChallHit` | 206 | 7 | 已读·对齐 |
-| chall.vb | `ControlChall` | 222 | 35 | 已读·待补(心灵控制的四向移动) |
+| chall.vb | `ControlChall` | 222 | 35 | 已读·本轮补(方向/开枪/开门/拉人) |
 | chall.vb | `DetectCharForHit` | 278 | 3 | 已读·内部辅助 |
 | chall.vb | `DoDoor` | 284 | 73 | 已读·对齐 |
 | chall.vb | `DoIfBomb` | 389 | 10 | 已读·本轮补(守卫踩炸弹 -1+rnd50) |
 | chall.vb | `DoIfClosedDoor` | 407 | 5 | 已读·本轮补(门夹死) |
-| chall.vb | `DoIfGLMissile` | 416 | 13 | 已读·待补(制导导弹) |
+| chall.vb | `DoIfGLMissile` | 416 | 13 | 已读·本轮补(50% 直接炸死) |
 | chall.vb | `DoIfGRMissile` | 437 | 5 | 已读·本轮补(-1+rnd80) |
 | chall.vb | `DoIfPoisoned` | 446 | 5 | 已读·本轮补(按针数相乘) |
 | chall.vb | `GetBlock` | 456 | 7 | 已读·对齐 |
@@ -26,13 +26,13 @@
 | chall.vb | `LoadSounds` | 670 | 6 | 已读·不适用(音效池) |
 | chall.vb | `method_0` | 680 | 8 | 已读·对齐 |
 | chall.vb | `Move` | 694 | 61 | 已读·本轮补(第5号不动/追丢) |
-| chall.vb | `MoveWhileFight` | 787 | 30 | 已读·待补(贴身随机移动) |
-| chall.vb | `ReturnToGame` | 829 | 16 | 已读·待补(死后回 3,130) |
+| chall.vb | `MoveWhileFight` | 787 | 30 | 已读·本轮补(贴身随机走位) |
+| chall.vb | `ReturnToGame` | 829 | 16 | 已读·本轮补(回 3,130) |
 | chall.vb | `ScanForChar` | 850 | 4 | 已读·对齐 |
 | chall.vb | `SetSoundPosition` | 858 | 49 | 已读·不适用(声道定位) |
 | chall.vb | `ShowChall` | 935 | 10 | 已读·不适用(不写网格) |
 | chall.vb | `ThrowBomb` | 951 | 16 | 已读·本轮补(引信+范围) |
-| chall.vb | `TurnIntoMaster` | 985 | 23 | 已读·待补(数值 7000/7500/LRange5) |
+| chall.vb | `TurnIntoMaster` | 985 | 23 | 已读·本轮补(7000/7500、贴脸、射击档 1) |
 | chall.vb | `UnloadSound` | 1034 | 2 | 已读·不适用 |
 | chall.vb | `UnloadSounds` | 1040 | 4 | 已读·不适用 |
 | mainFRM.vb | `New` | 25 | 11 | 已读·对齐 |
@@ -65,12 +65,12 @@
 | mainFRM.vb | `DoIfInWater` | 1483 | 15 | 已读·对齐 |
 | mainFRM.vb | `EMove_Tick` | 1506 | 8 | 已读·对齐 |
 | mainFRM.vb | `EnableInFull` | 1518 | 3 | 已读·不适用 |
-| mainFRM.vb | `EndControl` | 1523 | 16 | 已读·待补(控制 60 秒后守卫死) |
+| mainFRM.vb | `EndControl` | 1523 | 16 | 已读·本轮补(60 秒后守卫死) |
 | mainFRM.vb | `EndReflector` | 1549 | 6 | 已读·对齐(30 秒) |
 | mainFRM.vb | `ExitGame` | 1560 | 6 | 已读·对齐 |
 | mainFRM.vb | `file_load_click` | 1571 | 115 | 已读·本轮补(全量读档) |
 | mainFRM.vb | `file_save_click` | 1825 | 71 | 已读·本轮补(全量存档) |
-| mainFRM.vb | `FindPassage` | 1938 | 65 | 已读·待补(四方连续方向音，本版用 look 代替) |
+| mainFRM.vb | `FindPassage` | 1938 | 65 | 已读·本轮补(四方向 700ms 轮询提示音) |
 | mainFRM.vb | `FireRemoteControlMissile` | 2043 | 19 | 已读·对齐 |
 | mainFRM.vb | `GChangeSpeed` | 2069 | 13 | 已读·对齐 |
 | mainFRM.vb | `GenerateMenu` | 2090 | 31 | 已读·对齐 |
@@ -90,9 +90,9 @@
 | mainFRM.vb | `GetPassageNorth` | 2304 | 19 | 已读·对齐 |
 | mainFRM.vb | `GetPassageSouth` | 2334 | 19 | 已读·对齐 |
 | mainFRM.vb | `GetPassageWest` | 2364 | 19 | 已读·对齐 |
-| mainFRM.vb | `GExplodeMissile` | 2394 | 114 | 已读·待补(半径 10 十字爆破) |
+| mainFRM.vb | `GExplodeMissile` | 2394 | 114 | 已读·本轮补(十字 10 格) |
 | mainFRM.vb | `GoFight` | 2558 | 39 | 已读·本轮补(跳过第5号) |
-| mainFRM.vb | `HarmChall` | 2606 | 13 | 已读·待补(同格多条命一起扣) |
+| mainFRM.vb | `HarmChall` | 2606 | 13 | 已读·本轮补(同格全部扣血) |
 | mainFRM.vb | `InitGame` | 2624 | 77 | 已读·对齐 |
 | mainFRM.vb | `InitializeComponent` | 2716 | 32 | 已读·不适用(设计器) |
 | mainFRM.vb | `InitVars` | 2751 | 49 | 已读·对齐 |

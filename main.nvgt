@@ -84,6 +84,10 @@ int g_depth = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
 bool g_battle_music = false;
+int g_cue_dir = 0;
+timer g_cue_timer;
+int g_control_seconds = 0;
+timer g_control_timer;
 timer g_tmc_timer;
  timer g_guard_timer;
 bool g_missile = false;
@@ -1284,10 +1288,25 @@ void missile_explode(int x, int y) {
 	if (!g_missile) return;
 	g_missile = false;
 	sfx_at("sounds/explode.wav", float(x), float(y));
-	guards_hurt_radius(x, y, 1, 50);
-	if (cell(x, y) == C_WALL) {
-		set_cell(x, y, C_PASSAGE);
-		sfx("sounds/destroywall.wav");
+	// 原版 GExplodeMissile：以落点为中心，十字四个方向各推 10 格
+	for (int d = 0; d <= 10; d++) {
+		for (int k = 0; k < 4; k++) {
+			int cx = x;
+			int cy = y;
+			if (k == 0) cy = y + d;
+			else if (k == 1) cy = y - d;
+			else if (k == 2) cx = x + d;
+			else cx = x - d;
+			if (cx < 1 || cx > MAP_W || cy < 1 || cy > MAP_H) continue;
+			int gi;
+			if (guards_at(cx, cy, gi)) guards_hurt_at(cx, cy, 50);
+			int c = cell(cx, cy);
+			if (c == C_WALL || c == C_CLOSEDDOOR || c == C_LOCKEDDOOR) {
+				set_cell(cx, cy, C_PASSAGE);
+			} else if (c != C_MACHINE && c != C_RMISSILE && c != C_PASSAGE && c != C_OPENDOOR) {
+				set_cell(cx, cy, C_EMPTY);
+			}
+		}
 	}
 	say(T("The missile explodes.", "导弹爆炸了。"), true);
 }
@@ -1308,8 +1327,10 @@ void missile_tick() {
 	}
 	int gi;
 	if (guards_at(nx, ny, gi)) {
+		// 原版 DoIfGLMissile：导弹飞到守卫身上，50% 直接把人炸死
 		g_mx = nx;
 		g_my = ny;
+		if (guard_rand(2) == 1) g_ghp[gi] = 0;
 		missile_explode(nx, ny);
 		return;
 	}
@@ -1377,17 +1398,22 @@ void mcb_cast() {
 		return;
 	}
 	spend_ammo(6);
+	sfx("sounds/controllaunch.wav");
+	// 原版 ProjectControl：向北逐格推进，200ms 一格，最多 20 格
 	for (int d = 1; d <= 20; d++) {
 		int gi;
-		if (guards_at(g_px, g_py - d, gi)) {
+		if (guards_at(g_px, g_py + d, gi)) {
 			g_control = gi;
+			g_control_seconds = 0;
+			g_control_timer.restart();
 			sfx_at("sounds/wcontrolhit.wav", float(g_gx[gi]), float(g_gy[gi]));
-			say(T("You are inside the guard's mind. Arrows move him, R pulls him to you, enter makes him open a door.",
-			      "你进入了守卫的意识。方向键控制他，R 把他拉到你身边，回车让他开门。"), true);
+			say(T("You are inside the guard's mind. Arrows move him, R pulls him to you, enter makes him open a door, space makes him shoot.",
+			      "你进入了守卫的意识。方向键控制他，R 把他拉到你身边，回车让他开门，空格让他开枪。"), true);
 			return;
 		}
+		if (blocked_cell(cell(g_px, g_py + d))) break;
 	}
-	say(T("There is no guard within twenty feet to the south.", "正南方二十英尺内没有守卫。"), true);
+	say(T("There is no guard within twenty feet to the north.", "正北方二十英尺内没有守卫。"), true);
 }
 
 void release_control() {
@@ -1478,6 +1504,33 @@ void start_brutus_fight() {
 	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
 }
 
+// 原版 chall.ReturnToGame：把玩家放回 (3,130)
+void return_to_game_position() {
+	g_px = 3;
+	g_py = 130;
+	sync_pos();
+	sfx("sounds/teleport.wav");
+}
+
+// 原版 EndControl：控制满 60 秒或目标已死 → 结束控制，且被控守卫会死
+void tick_control() {
+	if (g_control < 0) return;
+	int i = g_control;
+	if (g_gstate[i] == GSTATE_DEAD) {
+		g_control = -1;
+		say(T("The guard you were controlling is dead.", "你控制的守卫死了。"), true);
+		return;
+	}
+	if (!g_control_timer.has_elapsed(1000)) return;
+	g_control_seconds++;
+	if (g_control_seconds < 60) return;
+	g_control = -1;
+	g_control_seconds = 0;
+	g_ghp[i] = 0;
+	guard_dies(i);
+	say(T("The link breaks. The guard's mind gives out.", "连接断了，守卫的大脑承受不住。"), true);
+}
+
 void brutus_died() {
 	g_points += 500;
 	if (g_brutus_stage == 1) {
@@ -1486,12 +1539,14 @@ void brutus_died() {
 		say("Brutus goes down. Something behind him moves. He is up again, and faster.", true);
 		wait(900);
 		guards_brutus_spawn(7000);
+		return_to_game_position();
 	} else if (g_brutus_stage == 2) {
 		g_brutus_stage = 3;
 		narrate("sounds/brutus3.wav", g_lang == 1 ? brutus_line_zh(3) : "");
 		say("Brutus falls a second time. Something small and metal skitters across the floor.", true);
 		wait(900);
 		guards_brutus_spawn(7500);  // 原版 0x1D4C
+		return_to_game_position();
 	} else if (g_brutus_stage == 3) {
 		g_brutus_stage = 4;
 		g_brutus_dead = true;
@@ -1580,6 +1635,34 @@ void tick_too_close_to_machine() {
 	if (g_px <= MACHINE_X + 0x61 && g_py <= MACHINE_Y + 0x61) {
 		sfx("sounds/bigblast.wav");
 		die("The machine blows while you are still standing too close to it.");
+	}
+}
+
+// 原版 FindPassage：四个方向 5 格内的暗道/门会持续发出方向提示音，
+// 这里改成每 700ms 轮询一个方向、就近发声（贴墙就停），四个方向轮流覆盖。
+void tick_passage_cues() {
+	if (!g_cue_timer.has_elapsed(700)) return;
+	g_cue_timer.restart();
+	int dir = g_cue_dir;
+	g_cue_dir = (g_cue_dir + 1) % 4;
+	for (int d = 1; d <= 5; d++) {
+		int x = g_px;
+		int y = g_py;
+		if (dir == 0) y += d;
+		else if (dir == 1) y -= d;
+		else if (dir == 2) x += d;
+		else x -= d;
+		if (x < 1 || x > MAP_W || y < 1 || y > MAP_H) return;
+		int c = cell(x, y);
+		if (c == C_WALL) return;                        // 原版遇到墙就停
+		if (c == C_PASSAGE || c == C_OPENDOOR) {
+			sfx_at("sounds/passageopening.wav", float(x), float(y), -20);
+			return;
+		}
+		if (c == C_CLOSEDDOOR || c == C_LOCKEDDOOR) {
+			sfx_at("sounds/door.wav", float(x), float(y), -20);
+			return;
+		}
 	}
 }
 
@@ -2159,6 +2242,8 @@ void play_game() {
 		tick_supply();
 		tick_escape();
 		tick_too_close_to_machine();
+		tick_control();
+		tick_passage_cues();
 		tick_health_warning();
 		tick_rooms();
 		tick_guard_yell();

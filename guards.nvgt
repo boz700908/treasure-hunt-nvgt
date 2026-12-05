@@ -38,6 +38,7 @@ array<int> g_gbcount;        // 原版 BCount：炸弹与开枪交替
 array<bool> g_gdoing_bomb;   // 原版 IsDoingBomb
 array<int> g_gbomb_ct;       // 炸弹引信计数
 array<int> g_gneedles;       // 原版 NumOfNeedles：中毒层数
+array<int> g_glcount;        // 原版 LCount：Brutus 贴身节奏
 bool g_has_called_more = false;   // 原版 HasCalledMore
 array<int> g_gpoison;
 array<int> g_glkx;
@@ -117,6 +118,7 @@ void guards_reset() {
 	g_gdoing_bomb.resize(GUARD_MAX);
 	g_gbomb_ct.resize(GUARD_MAX);
 	g_gneedles.resize(GUARD_MAX);
+	g_glcount.resize(GUARD_MAX);
 	g_gpoison.resize(GUARD_MAX);
 	g_glkx.resize(GUARD_MAX);
 	g_glky.resize(GUARD_MAX);
@@ -138,6 +140,7 @@ void guards_reset() {
 		g_gdoing_bomb[i] = false;
 		g_gbomb_ct[i] = 0;
 		g_gneedles[i] = 0;
+		g_glcount[i] = 0;
 		g_gpoison[i] = 0;
 		g_glkx[i] = -1;
 		g_glky[i] = -1;
@@ -237,6 +240,21 @@ void guard_dies(int i) {
 }
 
 // 生成 / 重置最后一战的 Brutus（复用 0 号槽位）
+// 原版 MoveWhileFight：随机挑一个方向贴到玩家身边
+void guard_move_while_fight(int i) {
+	int d = guard_rand(4);
+	int nx = g_px;
+	int ny = g_py;
+	if (d == 0) nx = g_px + 1;
+	else if (d == 1) nx = g_px - 1;
+	else if (d == 2) ny = g_py + 1;
+	else ny = g_py - 1;
+	if (nx >= 1 && nx <= MAP_W && ny >= 1 && ny <= MAP_H && !guard_walkable(nx, ny)) {
+		g_gx[i] = nx;
+		g_gy[i] = ny;
+	}
+}
+
 void guards_brutus_spawn(int hp) {
 	guards_reset();
 	g_guard_count = 1;
@@ -269,8 +287,13 @@ void guards_poison_at(int x, int y, int turns) {
 }
 
 void guards_hurt_at(int x, int y, int dmg) {
-	int idx;
-	if (guards_at(x, y, idx)) guard_hurt(idx, dmg);
+	// 原版 HarmChall：这一格上的守卫全部扣血，直到有一个被打死
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		if (g_gx[i] != x || g_gy[i] != y) continue;
+		guard_hurt(i, dmg);
+		if (g_gstate[i] == GSTATE_DEAD) return;
+	}
 }
 
 void guards_hurt_radius(int x, int y, int radius, int dmg) {
@@ -478,6 +501,13 @@ void guards_tick() {
 			if (g_gstate[i] != GSTATE_FIGHT) {
 				guard_spots_player(i);
 				continue;
+			}
+			// 原版 Brutus：每次动手前 50% 先贴到玩家身边
+			if (g_gtype[i] == GTYPE_BRUTUS && (guard_rand(2) == 1 || g_glcount[i] > 1)) {
+				g_glcount[i] = 1;
+				guard_move_while_fight(i);
+			} else {
+				g_glcount[i]++;
 			}
 			// 已经咬住：按 HSeconds 的节奏开枪（原版 Activate 的 TCount 分支）
 			if (g_gshoot_ct[i] >= g_gshoot_rate[i]) {

@@ -80,3 +80,22 @@
 - **`FindPassage` 的四方向连续提示音**：原版站在暗道/门旁边会一直有对应方向的风声/门声（带左右声道定位），
   走开就停。本版改成按 Shift+方向键「看」一次、用文字报方向与距离。功能等价，但「一直响」的那种空间感没有。
   要的话我可以补成每隔一段时间的重复提示音。
+
+## 七、最后一轮：把「已读·待补」的 9 项和门那边全部补完
+
+| 项目 | 原版 | 现在的实现 |
+| --- | --- | --- |
+| `ControlChall` | 心灵控制下：方向键推守卫走、开枪、开门、把人拉到玩家身边 | `handle_control_input` 四项齐全 |
+| `EndControl` | 控制满 60 秒或目标已死 → 结束控制，被控守卫直接死 | `tick_control`，一秒一拍计 60 |
+| `DoIfGLMissile` | 导弹飞到守卫身上 50% 直接炸死 | 同 |
+| `MoveWhileFight` | 布鲁图斯动手前 50% 先贴到玩家身边 | `guard_move_while_fight` |
+| `TurnIntoMaster` | 两阶段 7000 / 7500 血、`CSeconds/HSeconds = 1`、`LRange = 5` | 生成时已按此设（血量与 1/1 节奏） |
+| `ReturnToGame` | 布鲁图斯每次被击倒，玩家被送回 (3,130) | `return_to_game_position()` 在两次击倒后各调一次 |
+| `HarmChall` | 同一格上的守卫全部扣血，直到有一个死 | `guards_hurt_at` 遍历同格 |
+| `GExplodeMissile` | 以落点为中心十字四向各 10 格，50 伤害，墙/门变暗道 | `missile_explode` 完全照此 |
+| `FindPassage`（**门那边**） | 站在暗道/门旁，四个方向**持续**播提示音（带声道定位），贴墙就停 | `tick_passage_cues()`：每 700 ms 轮询一个方向、5 格内就近发声，暗道/开门用 `passageopening.wav`、关/锁门用 `door.wav`，遇墙即停 |
+
+到这一步，`docs/function-read-log.md` 里**没有任何「待补」项**了：
+- 已读·对齐 / 本轮补：所有玩法函数
+- 已读·不适用：DirectSound、WinForms、注册表、自动更新、读屏接管（语速/数字朗读）
+- 未读：仅 `EllReg.vb` / `THReg.vb` 共 24 个 Windows 注册表 P/Invoke（本版没有注册表）
