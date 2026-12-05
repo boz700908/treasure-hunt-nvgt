@@ -672,16 +672,33 @@ void open_vault(int x, int y) {
 		say("The vault is empty.", true);
 		return;
 	}
-	if (!g_has_key) {
-		sfx("sounds/denied.wav");
-		say("The vault is locked. You need the key from the chest.", true);
+	// 原版 Determine：金库只有在「第一次打死布鲁图斯」之后才拿得到卡
+	if (g_brutus_stage >= 2 || g_brutus_dead) {
+		if (!g_has_key) {
+			sfx("sounds/denied.wav");
+			say("The vault is locked. You need the key from the chest.", true);
+			return;
+		}
+		set_cell(x, y, C_EMPTY);
+		g_has_card = true;
+		g_points += 100;
+		sfx("sounds/openvault.wav");
+		say("You unlock the vault and take the shutdown card.", true);
 		return;
 	}
-	set_cell(x, y, C_EMPTY);
-	g_has_card = true;
-	g_points += 100;
-	sfx("sounds/openvault.wav");
-	say("You unlock the vault and take the shutdown card.", true);
+	// 还没有打死布鲁图斯，但钥匙和面板验证都齐了 → 他会在这里现身（原版：扔到 10,110 + TurnIntoMaster + r7）
+	if (g_has_key && g_panel_done && g_brutus_stage == 0) {
+		sfx("sounds/teleport.wav");
+		g_px = 10;
+		g_py = 110;
+		sync_pos();
+		say(T("Something grabs you and throws you across the base. James Brutus is waiting.", "有什么东西把你甩到基地另一头，詹姆斯·布鲁图斯已经在那里等着。"), true);
+		start_brutus_fight();
+		radio(7);
+		return;
+	}
+	sfx("sounds/denied.wav");
+	say("The vault is locked. It needs the key and the panel validation.", true);
 }
 
 void use_panel() {
