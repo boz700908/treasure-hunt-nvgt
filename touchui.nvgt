@@ -1,0 +1,314 @@
+// touchui.nvgt — 安卓触屏：手势识别 + 触摸探索面板
+//
+//   * 手势层：单指滑动=走/游/转向，快速滑=望远镜扫描，单击=动作，双击=门，长按=上锁；
+//     双指左右滑=换武器，双指点击=菜单，三指点击=信息面板。
+//   * 面板层：自制“探索式触摸”——按到哪格播报哪格，抬手才激活；菜单、存档位、语言、
+//     信息面板、武器选择、底部动作条全部走它，所以不记手势也能玩完整局。
+//   * 手势识别是纯逻辑（touch_feed_down/move/up），可用合成坐标在无头环境自检。
+//
+// 说明：没有用 touch.nvgt 的 touch_keyboard_interface（它合成按键，而本作走路是按住方向键
+// 连续走的，合成键太短会丢步），这里自己识别后交给 main.nvgt 派发。
+
+#include "touch.nvgt"
+
+const int TG_NONE = 0;
+const int TG_TAP = 1;
+const int TG_DOUBLE = 2;
+const int TG_LONG = 3;
+const int TG_SWIPE = 4;
+
+const float TG_TAP_DIST = 0.06f;
+const float TG_SWIPE_DIST = 0.08f;
+const float TG_FLICK_DIST = 0.12f;
+const int TG_TAP_TIME = 300;
+const int TG_FLICK_TIME = 260;
+const int TG_LONG_TIME = 800;
+const int TG_DOUBLE_GAP = 400;
+
+touch_gesture_manager@ g_touch = null;
+bool g_touch_ready = false;
+
+bool t_down = false;
+float t_sx = 0, t_sy = 0, t_x = 0, t_y = 0, t_maxd = 0;
+uint64 t_started = 0;
+int t_dir = 0;
+int t_last_tap_time = -1;
+float t_last_tap_x = 0, t_last_tap_y = 0;
+int t_fingers = 0;
+int t_max_fingers = 0;
+
+bool g_panel_active = false;
+int g_panel_cols = 1;
+int g_panel_rows = 1;
+int g_panel_count = 0;
+int g_panel_hover = -1;
+int g_panel_pick = -1;
+int g_panel_swipe = 0;
+int g_panel_cancel_index = -1;
+bool g_panel_cancel = false;
+
+bool g_bar_active = false;
+int g_bar_pick = -1;
+int t_bar_hover = -1;
+
+int g_pending_gesture = TG_NONE;
+int g_pending_dir = 0;
+
+float tg_nx(float v) {
+	if (v > 1.5f) {
+		int w = get_window_width();
+		if (w > 0) return v / float(w);
+	}
+	return v;
+}
+
+float tg_ny(float v) {
+	if (v > 1.5f) {
+		int h = get_window_height();
+		if (h > 0) return v / float(h);
+	}
+	return v;
+}
+
+int tg_dir_of(float dx, float dy) {
+	if (dx > 0 && dx >= abs(dy)) return DIR_E;
+	if (dx < 0 && -dx >= abs(dy)) return DIR_W;
+	if (dy < 0) return DIR_N;
+	return DIR_S;
+}
+
+int tg_cell(int cols, int rows, float x, float y) {
+	if (x < 0.0f || x > 1.0f || y < 0.0f || y > 1.0f) return -1;
+	int c = int(x * cols);
+	int r = int(y * rows);
+	if (c >= cols) c = cols - 1;
+	if (r >= rows) r = rows - 1;
+	return r * cols + c;
+}
+
+void touch_feed_down(float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	t_fingers++;
+	if (t_fingers > t_max_fingers) t_max_fingers = t_fingers;
+	if (t_fingers == 1) {
+		t_down = true;
+		t_sx = x;
+		t_sy = y;
+		t_x = x;
+		t_y = y;
+		t_maxd = 0;
+		t_started = now;
+		t_dir = DIR_N;
+	}
+	if (g_panel_active) {
+		int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
+		if (cell >= 0 && cell < g_panel_count) g_panel_hover = cell;
+	} else if (g_bar_active && y > 0.82f) {
+		int c = tg_cell(4, 1, x, y);
+		if (c >= 0 && c != t_bar_hover) {
+			t_bar_hover = c;
+			say(bar_label(c), true);
+		}
+	}
+}
+
+string bar_label(int c) {
+	if (c == 0) return T("Action", "动作");
+	if (c == 1) return T("Scan", "扫描");
+	if (c == 2) return T("Door", "门");
+	return T("More", "更多");
+}
+
+void touch_feed_move(float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	if (!t_down) return;
+	float dx = x - t_sx;
+	float dy = y - t_sy;
+	t_x = x;
+	t_y = y;
+	float d = sqrt(dx * dx + dy * dy);
+	if (d > t_maxd) {
+		t_maxd = d;
+		t_dir = tg_dir_of(dx, dy);
+	}
+	if (g_panel_active) {
+		int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
+		if (cell >= 0 && cell < g_panel_count) g_panel_hover = cell;
+	} else if (g_bar_active && y > 0.82f) {
+		int c = tg_cell(4, 1, x, y);
+		if (c >= 0 && c != t_bar_hover) {
+			t_bar_hover = c;
+			say(bar_label(c), true);
+		}
+	}
+}
+
+void touch_feed_up(float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	if (t_fingers > 0) t_fingers--;
+	// 多指时，等最后一根手指抬起才判定，避免中途误判
+	if (t_fingers > 0) return;
+	int elapsed = int(now - t_started);
+	int fingers = t_max_fingers;
+
+	if (g_panel_active) {
+		if (t_maxd > TG_SWIPE_DIST && abs(t_y - t_sy) > abs(t_x - t_sx)) {
+			if (t_y < t_sy) g_panel_swipe = 1;
+			else g_panel_swipe = -1;
+		} else if (t_maxd <= TG_SWIPE_DIST) {
+			int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
+			if (cell >= 0 && cell < g_panel_count) {
+				if (cell == g_panel_cancel_index) g_panel_cancel = true;
+				else g_panel_pick = cell;
+			}
+		}
+		t_down = false;
+		t_max_fingers = 0;
+		return;
+	}
+
+	// 底部动作条：点一下执行
+	if (g_bar_active && t_sy > 0.82f && t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
+		int c = tg_cell(4, 1, x, y);
+		if (c >= 0) g_bar_pick = c;
+		t_down = false;
+		t_max_fingers = 0;
+		return;
+	}
+
+	if (fingers >= 3) {
+		if (t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
+			g_pending_gesture = TG_DOUBLE;
+			g_pending_dir = 3;
+		}
+	} else if (fingers == 2) {
+		if (t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
+			g_pending_gesture = TG_DOUBLE;
+			g_pending_dir = 2;
+		} else if (t_maxd > TG_SWIPE_DIST && abs(t_x - t_sx) > abs(t_y - t_sy)) {
+			g_pending_gesture = TG_SWIPE;
+			if (t_x > t_sx) g_pending_dir = 11;
+			else g_pending_dir = 10;
+		}
+	} else if (t_maxd > TG_SWIPE_DIST) {
+		if (t_maxd > TG_FLICK_DIST && elapsed < TG_FLICK_TIME) {
+			g_pending_gesture = TG_SWIPE;
+			g_pending_dir = 20 + t_dir;
+		} else {
+			g_pending_gesture = TG_SWIPE;
+			g_pending_dir = t_dir;
+		}
+	} else if (elapsed >= TG_LONG_TIME) {
+		g_pending_gesture = TG_LONG;
+		g_pending_dir = 0;
+	} else if (elapsed < TG_TAP_TIME) {
+		int cur = int(now);
+		if (t_last_tap_time > 0 && cur - t_last_tap_time <= TG_DOUBLE_GAP &&
+		    abs(x - t_last_tap_x) < 0.2f && abs(y - t_last_tap_y) < 0.2f) {
+			g_pending_gesture = TG_DOUBLE;
+			g_pending_dir = 1;
+			t_last_tap_time = -1;
+		} else {
+			g_pending_gesture = TG_TAP;
+			g_pending_dir = 0;
+			t_last_tap_time = cur;
+			t_last_tap_x = x;
+			t_last_tap_y = y;
+		}
+	}
+	t_down = false;
+	t_max_fingers = 0;
+}
+
+bool tg_evt_down(uint64 dev, const touch_finger &inout f) {
+	touch_feed_down(f.x, f.y, ticks());
+	return true;
+}
+
+bool tg_evt_move(uint64 dev, const touch_finger &inout f, float dx, float dy) {
+	touch_feed_move(f.x, f.y, ticks());
+	return true;
+}
+
+bool tg_evt_up(uint64 dev, const touch_finger &inout f) {
+	touch_feed_up(f.x, f.y, ticks());
+	return true;
+}
+
+void touch_init() {
+	@g_touch = touch_gesture_manager();
+	g_touch.long_press_time = TG_LONG_TIME;
+	g_touch.swipe_min_dist = TG_SWIPE_DIST;
+	on_touch_finger_down += tg_evt_down;
+	on_touch_finger_move += tg_evt_move;
+	on_touch_finger_up += tg_evt_up;
+	g_touch_ready = true;
+}
+
+// 面板选择：触摸（探索/滑动）+ 键盘都能用；最后一格（单列时）当“返回”
+int touch_select(const string &in title, array<string> &in items, int cols = 1, int cancel_index = -1) {
+	if (items.length() == 0) return -1;
+	if (cols < 1) cols = 1;
+	int rows = int((items.length() + cols - 1) / cols);
+	if (rows < 1) rows = 1;
+	int sel = 0;
+	say(title + ". " + items[0], true);
+	g_panel_cols = cols;
+	g_panel_rows = rows;
+	g_panel_count = int(items.length());
+	g_panel_hover = -1;
+	g_panel_pick = -1;
+	g_panel_swipe = 0;
+	g_panel_cancel = false;
+	g_panel_cancel_index = cancel_index;
+	g_panel_active = true;
+	int result = -1;
+	while (true) {
+		wait(20);
+		if (@g_touch != null) g_touch.monitor();
+		if (g_panel_swipe != 0) {
+			sel += g_panel_swipe;
+			g_panel_swipe = 0;
+			if (sel < 0) sel = int(items.length()) - 1;
+			if (sel >= int(items.length())) sel = 0;
+			say(items[sel], true);
+		}
+		if (g_panel_hover >= 0) {
+			if (g_panel_hover != sel && g_panel_hover < int(items.length())) {
+				sel = g_panel_hover;
+				say(items[sel], true);
+			}
+			g_panel_hover = -1;
+		}
+		if (g_panel_pick >= 0) {
+			result = g_panel_pick;
+			g_panel_pick = -1;
+			break;
+		}
+		if (g_panel_cancel) {
+			g_panel_cancel = false;
+			result = -1;
+			break;
+		}
+		if (key_pressed(KEY_UP) || key_pressed(KEY_LEFT)) {
+			sel--;
+			if (sel < 0) sel = int(items.length()) - 1;
+			say(items[sel], true);
+		} else if (key_pressed(KEY_DOWN) || key_pressed(KEY_RIGHT)) {
+			sel++;
+			if (sel >= int(items.length())) sel = 0;
+			say(items[sel], true);
+		} else if (key_pressed(KEY_RETURN) || key_pressed(KEY_SPACE)) {
+			result = sel;
+			break;
+		} else if (key_pressed(KEY_ESCAPE)) {
+			result = -1;
+			break;
+		}
+	}
+	g_panel_active = false;
+	return result;
+}
