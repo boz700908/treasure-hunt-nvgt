@@ -78,6 +78,8 @@ timer g_second_timer;
 bool g_foot_toggle = false;
 bool g_reflector_on = false;
 bool g_in_water = false;
+int g_water_health = 500;
+float g_sword_accuracy = 0.0;   // 原版 Accuracy：每命中一次涨一点   // 原版 WH：进水时的血量，出水恢复
 int g_depth = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
@@ -169,6 +171,7 @@ void new_game_state() {
 	g_facing = DIR_N;
 	g_health = 500;
 	g_max_health = 500;
+	g_sword_accuracy = 0.0;
 	g_points = 0;
 	g_selected = 0;
 	g_paused = false;
@@ -391,26 +394,62 @@ void enter_cell(int x, int y) {
 	int c = cell(x, y);
 	if (c == C_LASER) {
 		set_cell(x, y, C_EMPTY);
-		give_weapon(3, 20);
+		give_weapon(3, 200);   // 原版 ALaser = 200
 		sfx("sounds/obtain.wav");
-		say("You found a laser gun, twenty charges.", true);
+		say("You found a laser gun, two hundred charges.", true);
 	} else if (c == C_REFLECTOR) {
 		set_cell(x, y, C_EMPTY);
-		give_weapon(5, 1);
+		give_weapon(5, 5);     // 原版 short_3 = 5
 		sfx("sounds/obtain.wav");
 		say("You found a bullet reflector. Press 6 to use it.", true);
 	} else if (c == C_MISSILE) {
 		set_cell(x, y, C_EMPTY);
-		give_weapon(4, 5);
-		say("You found a remote controlled missile launcher, five missiles.", true);
+		give_weapon(4, 3);     // 原版 short_2 = 3
+		say("You found a remote controlled missile launcher, three missiles.", true);
 	} else if (c == C_RBOMB) {
-		set_cell(x, y, C_EMPTY);
-		g_ammo[7] += 3;
-		say("You found three bombs.", true);
+		// 原版：踩到地上的炸弹 → 掉 10 点血，炸弹被引爆掉
+		set_cell(x, y, orig_cell(x, y));
+		sfx("sounds/explode.wav");
+		player_hurt(10);
+		say(T("A bomb goes off under your feet.", "脚下的炸弹炸了。"), true);
 	} else if (c == C_MINE) {
 		if (!g_mines_dead) {
 			sfx("sounds/explode.wav");
 			die("You stepped on a mine.");
+		}
+	} else if (c == C_SNAKE) {
+		// 原版 snake()：吃掉一层剑等级
+		if (g_ammo[1] > 0) g_ammo[1]--;
+		set_cell(x, y, C_EMPTY);
+		sfx("sounds/snake.wav");
+		say(T("A snake bites the blade. Your sword is weaker.", "一条蛇咬了剑，剑变钝了。"), true);
+	} else if (c == C_SWORD) {
+		// 原版 Sword()：剑升一级，50% 回 5 血
+		set_cell(x, y, C_EMPTY);
+		g_ammo[1]++;
+		if (guard_rand(2) == 0) {
+			g_health += 5;
+			if (g_health > g_max_health) g_health = g_max_health;
+		}
+		sfx("sounds/obtain.wav");
+		say(T("You found a sword. It is stronger now.", "你捡到一把剑，剑更强了。"), true);
+	} else if (c == C_BULLETS) {
+		set_cell(x, y, C_EMPTY);
+		g_ammo[0] += 10;   // 原版 Case 3：子弹 +10
+		sfx("sounds/obtain.wav");
+		say(T("You found ten rounds.", "你捡到十发子弹。"), true);
+	} else if (c == C_TELEPORT) {
+		// 原版 Case 5：随机传送到墙/水/雷以外的某格
+		set_cell(x, y, C_EMPTY);
+		say(T("You are pulled through a passage.", "你被一股力量拉进了通道。"), true);
+		for (int i = 0; i < 200; i++) {
+			int nx2 = 2 + guard_rand(MAP_W - 3);
+			int ny2 = 2 + guard_rand(MAP_H - 3);
+			int cc = cell(nx2, ny2);
+			if (cc != C_WALL && cc != C_WATER && cc != C_MINE && cc != C_MINEGUARD && ny2 > MAP_H / 10) {
+				g_px = nx2; g_py = ny2; sync_pos();
+				break;
+			}
 		}
 	} else if (c == C_HEALTH) {
 		set_cell(x, y, C_EMPTY);
@@ -418,9 +457,15 @@ void enter_cell(int x, int y) {
 		if (g_health > g_max_health) g_health = g_max_health;
 		sfx("sounds/obtain.wav");
 		say(T("Health pack. Five health restored.", "回血包，恢复五点生命。"), true);
+	} else if (c == C_CONTROLER) {
+		set_cell(x, y, C_EMPTY);
+		give_weapon(6, 100);   // 原版 AControl = 100
+		sfx("sounds/obtain.wav");
+		say(T("You found a mind control unit, one hundred charges.", "你捡到了心灵控制装置，一百次电量。"), true);
 	} else if (c == C_WATER) {
 		if (!g_in_water) {
 			g_in_water = true;
+			g_water_health = g_health;   // 原版 WH = h
 			sfx("sounds/jumpinwater.wav");
 			say("You are in water. Up arrow rises, down arrow dives, space swims north, shift space swims south, left and right swim west and east. Press D for depth.", true);
 		}
@@ -478,8 +523,11 @@ void try_move(int dir) {
 	sync_pos();
 	g_visited[g_py * MAP_W + g_px] = true;
 	if (g_in_water && cell(nx, ny) != C_WATER) {
+		// 原版 Determine 开头：出水时把血量恢复成下水前的值
 		g_in_water = false;
 		g_depth = 0;
+		g_health = g_water_health;
+		g_breath_timer.restart();
 		say("You climb out of the water.", true);
 	}
 	g_foot_toggle = !g_foot_toggle;
@@ -728,8 +776,11 @@ void use_weapon() {
 	} else if (g_selected == 1) {
 		sfx("sounds/sword.wav");
 		if (guards_at(g_px, g_py, gi)) {
-			if (guard_rand(2) == 0) {
-				guards_hurt_at(g_px, g_py, 5 + guard_rand(6));
+			// 原版 SwingSword：(11+rnd(10)) * Swrd，命中率随熟练度上升
+			if (guard_rand(2) == 0 || g_sword_accuracy > 0.5) {
+				int lvl = g_ammo[1] > 0 ? g_ammo[1] : 1;
+				guards_hurt_at(g_px, g_py, (11 + guard_rand(10)) * lvl);
+				g_sword_accuracy += float(11 + guard_rand(10)) / 1000.0;
 				say("The sword connects.", false);
 			} else say("The sword misses.", false);
 		} else say("You swing at nothing.", false);

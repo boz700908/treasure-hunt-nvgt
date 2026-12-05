@@ -37,6 +37,7 @@ array<bool> g_found_once;    // 原版 HasFoundOnce
 array<int> g_gbcount;        // 原版 BCount：炸弹与开枪交替
 array<bool> g_gdoing_bomb;   // 原版 IsDoingBomb
 array<int> g_gbomb_ct;       // 炸弹引信计数
+array<int> g_gneedles;       // 原版 NumOfNeedles：中毒层数
 bool g_has_called_more = false;   // 原版 HasCalledMore
 array<int> g_gpoison;
 array<int> g_glkx;
@@ -115,6 +116,7 @@ void guards_reset() {
 	g_gbcount.resize(GUARD_MAX);
 	g_gdoing_bomb.resize(GUARD_MAX);
 	g_gbomb_ct.resize(GUARD_MAX);
+	g_gneedles.resize(GUARD_MAX);
 	g_gpoison.resize(GUARD_MAX);
 	g_glkx.resize(GUARD_MAX);
 	g_glky.resize(GUARD_MAX);
@@ -135,6 +137,7 @@ void guards_reset() {
 		g_gbcount[i] = 0;
 		g_gdoing_bomb[i] = false;
 		g_gbomb_ct[i] = 0;
+		g_gneedles[i] = 0;
 		g_gpoison[i] = 0;
 		g_glkx[i] = -1;
 		g_glky[i] = -1;
@@ -434,10 +437,31 @@ void guards_tick() {
 	for (int i = 0; i < g_guard_count; i++) {
 		if (g_gstate[i] == GSTATE_DEAD) continue;
 		guard_bomb_tick(i);   // 引信
-		// 中毒：每拍掉 4 点血（原版毒针是持续掉血）
+
+		// 原版 DoIfBomb：站在炸弹格（RBomb）上被炸 1+rnd(50)，炸弹消耗
+		int gc = cell(g_gx[i], g_gy[i]);
+		if (gc == C_RBOMB) {
+			g_ghp[i] -= 1 + guard_rand(50);
+			guard_sound_at("sounds/challhit.wav", i, 0);
+			set_cell(g_gx[i], g_gy[i], orig_cell(g_gx[i], g_gy[i]));
+			if (g_ghp[i] <= 0) { guard_dies(i); continue; }
+		}
+		// 原版 DoIfClosedDoor：门关在守卫身上 → 当场死
+		if (gc == C_CLOSEDDOOR || gc == C_LOCKEDDOOR) {
+			g_ghp[i] = 0;
+			guard_dies(i);
+			continue;
+		}
+		// 原版 DoIfGRMissile：站在遥控导弹残骸（RMissile）上挨 1+rnd(80)
+		if (gc == C_RMISSILE) {
+			g_ghp[i] -= 1 + guard_rand(80);
+			set_cell(g_gx[i], g_gy[i], orig_cell(g_gx[i], g_gy[i]));
+			if (g_ghp[i] <= 0) { guard_dies(i); continue; }
+		}
+		// 原版 DoIfPoisoned：大师级（Brutus）固定 -5，普通守卫 -(1+rnd(10))*(1+rnd(针数))
 		if (g_gpoison[i] > 0) {
-			g_gpoison[i]--;
-			g_ghp[i] -= 4;
+			if (g_gtype[i] == GTYPE_BRUTUS) g_ghp[i] -= 5;
+			else g_ghp[i] -= (1 + guard_rand(10)) * (1 + guard_rand(g_gneedles[i] > 0 ? g_gneedles[i] : 1));
 			if (g_ghp[i] <= 0) { guard_dies(i); continue; }
 		}
 		int dx = guard_abs(g_gx[i] - g_px);
@@ -475,6 +499,8 @@ void guards_tick() {
 		}
 
 		// 看不见玩家：按 CSeconds 的节奏走一步
+		// 原版 Move()：第 5 号（带万能钥匙的）永远不动
+		if (i == 4) continue;
 		if (g_gmove_ct[i] >= g_gmove_rate[i]) {
 			g_gmove_ct[i] = 0;
 			if (g_gstate[i] == GSTATE_FIGHT) {
