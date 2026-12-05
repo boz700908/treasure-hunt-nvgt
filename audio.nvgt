@@ -95,3 +95,24 @@ void tick_subtitle() {
 
 void narrate_stop() {
 }
+
+// ---- 循环音（原版 MachineSound / WaterSound / BreathSound / BombAlarmSound）----
+int g_water_slot = -1;
+int g_breath_slot = -1;
+int g_machine_slot = -1;
+int g_alarm_slot = -1;
+
+int loop_start(const string &in wav, float sx, float sy) {
+	if (@g_sfx == null) return -1;
+	try { return g_sfx.play_2d(wav, g_player_x, g_player_y, sx, sy, true); } catch { return -1; }
+}
+
+void loop_stop(int slot) {
+	if (@g_sfx == null || slot < 0) return;
+	try { g_sfx.destroy_sound(slot); } catch { }
+}
+
+void loop_update_listener() {
+	if (@g_sfx == null) return;
+	try { g_sfx.update_listener_2d(g_player_x, g_player_y); } catch { }
+}
