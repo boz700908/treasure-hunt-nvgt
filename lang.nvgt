@@ -328,4 +328,7 @@ void lang_init() {
 	tr_add("The cartridge is empty.", "弹匣已空。");
 	tr_add("End of the sound list.", "声音列表播放完毕。");
 	tr_add("Learn game sounds. Press escape to stop at any time.", "声音教学。随时按 Esc 退出。");
+
+	tr_add("Input diagnostics", "输入诊断");
+	tr_add("Waiting for input. Press enter, or tap the screen.", "等待输入。按回车，或者在屏幕上点一下。");
 }

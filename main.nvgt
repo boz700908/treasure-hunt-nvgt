@@ -1729,8 +1729,9 @@ void settings_panel() {
 	items.insert_last(T("Language", "语言"));
 	items.insert_last(T("Pause or resume", "暂停或继续"));
 	items.insert_last(T("Speech rate", "朗读语速"));
+	items.insert_last(T("Input diagnostics", "输入诊断"));
 	items.insert_last(T("Back", "返回"));
-	int r = touch_select(T("Settings", "设置"), items, 2, 7);
+	int r = touch_select(T("Settings", "设置"), items, 2, 8);
 	if (r == 0) { music_volume(4); say(T("Music volume up.", "音乐音量加。"), true); }
 	else if (r == 1) { music_volume(-4); say(T("Music volume down.", "音乐音量减。"), true); }
 	else if (r == 2) { music_mute(); say(T("Music muted.", "音乐静音。"), true); }
@@ -1742,6 +1743,8 @@ void settings_panel() {
 		else say(T("Resumed.", "继续游戏。"), true);
 	} else if (r == 6) {
 		say(T("Speech rate is controlled by your screen reader, not by the game.", "朗读语速由屏幕阅读器控制，游戏里不调整。"), true);
+	} else if (r == 7) {
+		say(input_diag(), true);
 	}
 }
 
@@ -1837,6 +1840,8 @@ void play_game() {
 	g_bar_active = true;
 	while (!g_quit) {
 		wait(5);
+		poll_pointer();
+		touch_housekeep();
 		tick_subtitle();
 		if (g_dead) break;
 		if (key_pressed(KEY_ESCAPE)) {
@@ -1898,10 +1903,7 @@ void main() {
 	// 这里由屏幕阅读器一次念完，再等玩家确认，避免被菜单播报打断
 	say(intro_audio_text(), true);
 	say(T("Press space or enter to continue.", "按空格或回车继续。"), false);
-	g_pending_gesture = TG_NONE;
-	while (!key_pressed(KEY_SPACE) && !key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) &&
-	       g_pending_gesture == TG_NONE) wait(20);
-	g_pending_gesture = TG_NONE;
+	wait_confirm();
 	main_menu();
 	music_stop();
 }

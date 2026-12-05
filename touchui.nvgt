@@ -52,6 +52,11 @@ int g_bar_pick = -1;
 int t_bar_hover = -1;
 
 int g_pending_gesture = TG_NONE;
+
+uint64 t_last_raw = 0;
+uint64 t_last_input = 0;
+bool p_down = false;
+bool p_used = false;
 int g_pending_dir = 0;
 
 float tg_nx(float v) {
@@ -84,6 +89,74 @@ int tg_cell(int cols, int rows, float x, float y) {
 	if (c >= cols) c = cols - 1;
 	if (r >= rows) r = rows - 1;
 	return r * cols + c;
+}
+
+// 原始触摸事件到达时记一笔（鼠标兜底用它去重）
+void touch_mark_raw() {
+	t_last_raw = ticks();
+	t_last_input = t_last_raw;
+}
+
+// 长时间没收到 UP（安卓上丢事件很常见）→ 复位手指计数，否则之后所有触摸都被当成“多余手指”吞掉
+void touch_housekeep() {
+	uint64 now = ticks();
+	if ((t_fingers > 0 || t_down) && t_last_input > 0 && now - t_last_input > 1500) {
+		t_fingers = 0;
+		t_max_fingers = 0;
+		t_down = false;
+	}
+}
+
+// 鼠标/触摸转鼠标 兜底：把按下-移动-抬起翻译成同一套手势逻辑
+void poll_pointer() {
+	int w = get_window_width();
+	int h = get_window_height();
+	if (w <= 0 || h <= 0) return;
+	bool isdown = false;
+	try { isdown = mouse_down(1); } catch { return; }
+	float nx = MOUSE_ABSOLUTE_X / float(w);
+	float ny = MOUSE_ABSOLUTE_Y / float(h);
+	if (nx < 0) nx = 0;
+	if (nx > 1) nx = 1;
+	if (ny < 0) ny = 0;
+	if (ny > 1) ny = 1;
+	uint64 now = ticks();
+	bool trust_mouse = (t_last_raw == 0 || now - t_last_raw > 300);
+	if (isdown && !p_down) {
+		p_used = trust_mouse;
+		if (p_used) { t_last_input = now; touch_feed_down(nx, ny, now); }
+	} else if (isdown && p_down) {
+		if (p_used) { t_last_input = now; touch_feed_move(nx, ny, now); }
+	} else if (!isdown && p_down) {
+		if (p_used) { t_last_input = now; touch_feed_up(nx, ny, now); }
+		p_used = false;
+	}
+	p_down = isdown;
+}
+
+// 输入诊断：面板里可以播报，方便排查“触摸没反应”
+string input_diag() {
+	int devs = -1;
+	try { devs = int(get_touch_devices().length()); } catch { devs = -1; }
+	bool mouse = false;
+	try { mouse = MOUSE_AVAILABLE; } catch { }
+	string s = "touch devices: " + devs + ", ";
+	s += (t_last_raw > 0 ? "raw touch seen, " : "no raw touch yet, ");
+	s += (mouse ? "mouse available, " : "no mouse, ");
+	s += "pointer fallback " + (p_used ? "active" : "idle");
+	return s;
+}
+
+// 等玩家按一下（开场用）
+void wait_confirm() {
+	g_pending_gesture = TG_NONE;
+	while (!key_pressed(KEY_SPACE) && !key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) &&
+	       g_pending_gesture == TG_NONE) {
+		wait(20);
+		poll_pointer();
+		touch_housekeep();
+	}
+	g_pending_gesture = TG_NONE;
 }
 
 void touch_feed_down(float x, float y, uint64 now) {
@@ -224,27 +297,31 @@ void touch_feed_up(float x, float y, uint64 now) {
 }
 
 bool tg_evt_down(uint64 dev, const touch_finger &inout f) {
+	touch_mark_raw();
 	touch_feed_down(f.x, f.y, ticks());
 	return true;
 }
 
 bool tg_evt_move(uint64 dev, const touch_finger &inout f, float dx, float dy) {
+	touch_mark_raw();
 	touch_feed_move(f.x, f.y, ticks());
 	return true;
 }
 
 bool tg_evt_up(uint64 dev, const touch_finger &inout f) {
+	touch_mark_raw();
 	touch_feed_up(f.x, f.y, ticks());
 	return true;
 }
 
 void touch_init() {
-	@g_touch = touch_gesture_manager();
-	g_touch.long_press_time = TG_LONG_TIME;
-	g_touch.swipe_min_dist = TG_SWIPE_DIST;
-	on_touch_finger_down += tg_evt_down;
-	on_touch_finger_move += tg_evt_move;
-	on_touch_finger_up += tg_evt_up;
+	// 注意：这里刻意**不创建 touch_gesture_manager**。
+	// 它的构造函数会设 SDL_TOUCH_MOUSE_EVENTS=0 / SDL_MOUSE_TOUCH_EVENTS=0，
+	// 那样一旦原始触摸事件在某些机型上没送到，就彻底没有输入了。
+	// 我们自己做手势识别，同时保留 SDL 把触摸转成鼠标事件这条路（poll_pointer 兜底）。
+	try { on_touch_finger_down += tg_evt_down; } catch { }
+	try { on_touch_finger_move += tg_evt_move; } catch { }
+	try { on_touch_finger_up += tg_evt_up; } catch { }
 	g_touch_ready = true;
 }
 
@@ -256,6 +333,8 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	if (rows < 1) rows = 1;
 	int sel = 0;
 	say(title + ". " + items[0], true);
+	uint64 idle_since = ticks();
+	bool hint_given = false;
 	g_panel_cols = cols;
 	g_panel_rows = rows;
 	g_panel_count = int(items.length());
@@ -268,6 +347,8 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	int result = -1;
 	while (true) {
 		wait(20);
+		poll_pointer();
+		touch_housekeep();
 		if (@g_touch != null) try { g_touch.monitor(); } catch { }
 		if (g_panel_swipe != 0) {
 			sel += g_panel_swipe;
@@ -292,6 +373,10 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 			g_panel_cancel = false;
 			result = -1;
 			break;
+		}
+		if (!hint_given && ticks() - idle_since > 8000) {
+			hint_given = true;
+			say(T("Waiting for input. Press enter, or tap the screen.", "等待输入。按回车，或者在屏幕上点一下。"), false);
 		}
 		if (key_pressed(KEY_UP) || key_pressed(KEY_LEFT)) {
 			sel--;
