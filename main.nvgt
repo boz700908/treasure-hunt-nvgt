@@ -39,6 +39,8 @@ timer g_supply_timer;
 
 // ---- 状态 ----
 int g_difficulty = 1;
+bool g_resting = false;         // 上一秒没动（原版 IsResting）
+bool g_moved_this_second = false;
 int g_health = 500;
 int g_max_health = 500;
 int g_points = 0;
@@ -77,7 +79,6 @@ bool g_foot_toggle = false;
 bool g_reflector_on = false;
 bool g_in_water = false;
 int g_depth = 0;
-int g_brutus_stage = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
 timer g_guard_timer;
@@ -199,7 +200,6 @@ void new_game_state() {
 	}
 	give_weapon(0, 100);
 	give_weapon(1, 1);
-	give_weapon(2, 10);
 	give_weapon(7, 3);
 	g_reflector_on = false;
 	g_missile = false;
@@ -211,7 +211,7 @@ void new_game_state() {
 	g_depth = 0;
 	g_brutus_stage = 0;
 	guards_set_difficulty(g_difficulty);
-	guards_spawn(120);
+	guards_spawn(10000);   // 原版 ChallAmount = 0x2710
 	g_guard_timer.restart();
 	g_step_timer.restart();
 	g_second_timer.restart();
@@ -413,10 +413,10 @@ void enter_cell(int x, int y) {
 		}
 	} else if (c == C_HEALTH) {
 		set_cell(x, y, C_EMPTY);
-		g_health += 50;
+		g_health += 5;   // 原版 Case 4: Me.h = Me.h + 5
 		if (g_health > g_max_health) g_health = g_max_health;
 		sfx("sounds/obtain.wav");
-		say(T("Health pack. Fifty health restored.", "回血包，恢复五十点生命。"), true);
+		say(T("Health pack. Five health restored.", "回血包，恢复五点生命。"), true);
 	} else if (c == C_WATER) {
 		if (!g_in_water) {
 			g_in_water = true;
@@ -447,6 +447,7 @@ void enter_cell(int x, int y) {
 }
 
 void try_move(int dir) {
+	g_moved_this_second = true;
 	g_facing = dir;
 	int dx, dy;
 	step_dir(dir, dx, dy);
@@ -1343,17 +1344,24 @@ void tick_breath() {
 	}
 	if (!g_breath_timer.has_elapsed(1000)) return;
 	g_breath_timer.restart();
+	g_resting = !g_moved_this_second;   // 原版：这一秒没动就算在休息
+	g_moved_this_second = false;
+	// 原版 DoIfInWater：每秒判定一次
 	if (g_depth > 0) {
-		g_health -= 1 + g_depth / 6;
-		if (g_health <= 0) {
-			g_health = 0;
-			die("You run out of air and drown.");
-			return;
+		if (g_resting) {
+			// 静止 = 休息，泡在水里慢慢回血
+			if (g_health < g_max_health) g_health += 3;   // 原版休息每分钟 +3/秒
+			if (g_health > g_max_health) g_health = g_max_health;
+		} else {
+			int dmg = (g_depth < 10) ? 10 : 20;   // 原版 SubHealth(10) / SubHealth(20)
+			g_health -= dmg;
+			if (g_health <= 0) {
+				g_health = 0;
+				die("You run out of air and drown.");
+				return;
+			}
+			if (g_health <= 100) say("You are running out of air. Rise to the surface.", false);
 		}
-		if (g_health <= 100) say("You are running out of air. Rise to the surface.", false);
-	} else if (g_health < g_max_health) {
-		g_health += 5;
-		if (g_health > g_max_health) g_health = g_max_health;
 	}
 	// 原版：水下待久了深度会自己增加
 	if (g_depth > 0 && g_depth < 30 && (mach_rand_depth() % 4) == 0) g_depth++;
@@ -1390,7 +1398,6 @@ timer g_target_beep_timer;
 
 // 原版 TargetSound：和守卫同格时持续“目标”提示
 void tick_target_beep() {
-	if (g_guard_timer.has_elapsed(0)) { }
 	if (!g_target_beep_timer.has_elapsed(700)) return;
 	int gi;
 	if (guards_at(g_px, g_py, gi)) {
@@ -1957,7 +1964,7 @@ void play_game() {
 			}
 		}
 		tick_machine();
-		if (g_guard_timer.has_elapsed(120)) {
+		if (g_guard_timer.has_elapsed(10)) {   // 原版 Timer1.Interval = frameTime = 10 ms
 			g_guard_timer.restart();
 			guards_tick();
 		}

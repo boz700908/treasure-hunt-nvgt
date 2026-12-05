@@ -12,7 +12,7 @@
 //
 // 定位全部走 sound_pool 2D；另外保留原版“前/后危险提示音”：敌人在北边用高音，南边用低音。
 
-const int GUARD_MAX = 140;
+const int GUARD_MAX = 10000;   // 原版 ChallAmount = 0x2710 = 10000
 const int GSTATE_IDLE = 0;
 const int GSTATE_FIGHT = 1;
 const int GSTATE_DEAD = 2;
@@ -37,6 +37,7 @@ array<int> g_gpoison;
 array<int> g_glkx;
 array<int> g_glky;
 int g_guard_count = 0;
+int g_brutus_stage = 0;   // Brutus 阶段（1..4），主循环和守卫都要看
 bool g_guard_yell = false;   // 守卫第一次喊人 → 由主循环播 r17「快跑」
 int g_guard_alert = 0;
 int g_detect_range = 1;
@@ -150,7 +151,7 @@ void guards_spawn(int count) {
 		g_ghp[placed] = 50;
 		g_gstate[placed] = GSTATE_IDLE;
 		g_gtype[placed] = t;
-		g_gmove_rate[placed] = 1 + guard_rand(3);
+		g_gmove_rate[placed] = 1 + guard_rand(2);   // 原版 CSeconds = 1..2
 		g_gshoot_rate[placed] = 1 + guard_rand(3);
 		if (guard_rand(2) == 0) g_gdirx[placed] = -1;
 		else g_gdirx[placed] = 1;
@@ -204,8 +205,9 @@ void guard_sound_at(const string &in file, int i, int volume) {
 
 void guard_shoot(int i) {
 	guard_sound_at(g_gtype[i] == GTYPE_BRUTUS ? "sounds/challgunl.wav" : "sounds/challgun.wav", i, 0);
-	int dmg = 1 + guard_rand(50);
-	if (g_gtype[i] == GTYPE_BRUTUS) dmg = 1 + guard_rand(150);
+	int dmg = 1 + guard_rand(50);                       // 原版：普通守卫 1+rnd(50)
+	if (g_gtype[i] == GTYPE_BRUTUS)
+		dmg = (g_brutus_stage >= 3) ? 1 + guard_rand(20) : 1 + guard_rand(150);   // 两阶段过后只剩 1+rnd(20)
 	player_hurt(dmg);
 }
 
@@ -360,11 +362,15 @@ void guard_chase(int i) {
 void guard_bomb(int i) {
 	guard_sound_at("sounds/launch.wav", i, 0);
 	sfx("sounds/explode.wav");
-	player_hurt(30 + guard_rand(20));
+	player_hurt(1 + guard_rand(30));   // 原版：普通守卫炸弹 1+rnd(30)，范围 3
 }
 
 // 每 120ms 调一次
 void guards_tick() {
+	// 原版节奏：Timer1.Interval = frameTime = 10 ms，每个 10 ms 里每个守卫调一次 Activate()
+	// 守卫自己带两个计数器：
+	//   g_gshoot_rate = HSeconds(1..3)：看见玩家时，隔几拍开一枪
+	//   g_gmove_rate  = CSeconds(1..2)：没看见玩家时，隔几拍走一步
 	for (int i = 0; i < g_guard_count; i++) {
 		if (g_gstate[i] == GSTATE_DEAD) continue;
 		// 中毒：每拍掉 4 点血（原版毒针是持续掉血）
@@ -380,46 +386,46 @@ void guards_tick() {
 		if (aware) {
 			g_glkx[i] = g_px;
 			g_glky[i] = g_py;
+			g_gunseen[i] = 0;
 		}
 
-		if (aware && g_gstate[i] == GSTATE_IDLE) {
-			guard_spots_player(i);
+		if (aware) {
+			if (g_gstate[i] != GSTATE_FIGHT) {
+				guard_spots_player(i);
+				continue;
+			}
+			// 已经咬住：按 HSeconds 的节奏开枪（原版 Activate 的 TCount 分支）
+			if (g_gshoot_ct[i] >= g_gshoot_rate[i]) {
+				g_gshoot_ct[i] = 0;
+				if (guard_rand(16) == 0) guard_bomb(i);
+				else guard_shoot(i);
+			} else {
+				g_gshoot_ct[i]++;
+			}
 			continue;
 		}
-		if (g_gstate[i] == GSTATE_FIGHT) {
-			g_gshoot_ct[i]++;
-			// 每 tick 120ms，乘 4 让射速落在 0.5~1.5 秒一枪（原版是逐帧计数，这里按手感换算）
-			if (g_gshoot_ct[i] >= g_gshoot_rate[i] * 4) {
-				g_gshoot_ct[i] = 0;
-				if (guard_rand(8) == 0) guard_bomb(i);
-				else guard_shoot(i);
-			}
-			g_gmove_ct[i]++;
-			if (g_gmove_ct[i] >= g_gmove_rate[i]) {
-				g_gmove_ct[i] = 0;
-				guard_chase(i);
-			}
-			// 追丢了就冷静下来（原版 run >= 3*难度）
-			if (!aware) {
+
+		// 看不见玩家：按 CSeconds 的节奏走一步
+		if (g_gmove_ct[i] >= g_gmove_rate[i]) {
+			g_gmove_ct[i] = 0;
+			if (g_gstate[i] == GSTATE_FIGHT) {
+				// 原版 Move()：追了 3*难度 拍还追不到就放弃（run >= 3 * Difficulty）
 				g_gunseen[i]++;
-				if (g_gunseen[i] > 20 + 10 * g_guard_difficulty) {
+				if (g_gunseen[i] >= 3 * g_guard_difficulty) {
 					g_gunseen[i] = 0;
 					g_gstate[i] = GSTATE_IDLE;
 					if (g_guard_alert > 0) g_guard_alert--;
+					if (guard_rand(2) == 0) guard_sound_at("sounds/lost.wav", i, 0);
+				} else {
+					guard_chase(i);
 				}
 			} else {
-				g_gunseen[i] = 0;
+				guard_patrol(i);
 			}
-			continue;
-		}
-		// 巡逻
-		g_gmove_ct[i]++;
-		if (g_gmove_ct[i] >= g_gmove_rate[i]) {
-			g_gmove_ct[i] = 0;
-			guard_patrol(i);
+		} else {
+			g_gmove_ct[i]++;
 		}
 	}
-	guard_beeps();
 }
 
 // 前/后危险提示音：最近的战斗守卫在北边用高音，南边用低音（原版 SetSoundPosition 的思路）

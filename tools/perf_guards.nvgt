@@ -1,0 +1,28 @@
+// 守卫生成/每帧开销探针：spawn N 个守卫，跑 60 帧
+void sfx(const string &in file, int volume = 0, int pitch = 100) {}
+void sfx_at(const string &in file, float sx, float sy, int volume = 0) {}
+void narrate(const string &in file, const string &in sub) {}
+void radio(int n) {}
+void player_hurt(int amount) {}
+void guard_award_kill() {}
+void guard_master_key_found() {}
+void brutus_died() {}
+void die(const string &in reason) {}
+void win_game() {}
+void lock_door(int x, int y) {}
+
+void speak(string text, bool interrupt = true) {}
+int player_depth() { return 0; }
+#pragma asset mapdata
+#include "world.nvgt"
+#include "lang.nvgt"
+#include "strings.nvgt"
+#include "guards.nvgt"
+
+void main() {
+	world_load("mapdata");
+	guards_spawn(10000);
+	int loops = 0;
+	for (int i = 0; i < LOOP_COUNT; i++) { guards_tick(); loops++; }
+	file f; f.open("tools/perf_out.txt", "w"); f.write("guards=" + g_guard_count + " loops=" + loops); f.close();
+}
