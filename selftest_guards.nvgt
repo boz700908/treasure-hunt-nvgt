@@ -10,6 +10,11 @@ void sfx(const string &in file, int volume = 0, int pitch = 100) {
 void sfx_at(const string &in file, float sx, float sy, int volume = 0) {
 }
 
+int depth_stub = 0;
+int player_depth() {
+	return depth_stub;
+}
+
 int hits_taken = 0;
 void player_hurt(int amount) {
 	hits_taken += amount;
@@ -18,12 +23,18 @@ int kills = 0;
 void guard_award_kill() {
 	kills++;
 }
+bool brutus_dead = false;
+void brutus_died() {
+	brutus_dead = true;
+}
+
 bool master_key = false;
 void guard_master_key_found() {
 	master_key = true;
 }
 
 #include "world.nvgt"
+#include "lang.nvgt"
 #include "guards.nvgt"
 
 string res = "";

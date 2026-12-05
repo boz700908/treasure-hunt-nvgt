@@ -70,6 +70,14 @@ int g_brutus_stage = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
 timer g_guard_timer;
+bool g_missile = false;
+int g_mx = 0;
+int g_my = 0;
+int g_mdir = DIR_N;
+int g_mspeed = 1;
+timer g_mtimer;
+int g_control = -1;
+array<bool> g_visited;
 
 // ---- 小工具 ----
 
@@ -135,7 +143,7 @@ int distance_to(int x, int y) {
 }
 
 void give_weapon(int slot, int ammo) {
-	if (slot < 0 || slot > 6) return;
+	if (slot < 0 || slot > 7) return;
 	g_weapons[slot] = weapon_name(slot);
 	g_ammo[slot] = ammo;
 }
@@ -164,16 +172,21 @@ void new_game_state() {
 	g_teleported = false;
 	g_alerts = 0;
 	g_machine_seconds = 0;
-	g_weapons.resize(7);
-	g_ammo.resize(7);
-	for (int i = 0; i < 7; i++) {
+	g_weapons.resize(8);
+	g_ammo.resize(8);
+	for (int i = 0; i < 8; i++) {
 		g_weapons[i] = "";
 		g_ammo[i] = 0;
 	}
 	give_weapon(0, 100);
 	give_weapon(1, 1);
-	give_weapon(2, 3);
+	give_weapon(2, 10);
+	give_weapon(7, 3);
 	g_reflector_on = false;
+	g_missile = false;
+	g_control = -1;
+	g_visited.resize((MAP_H + 2) * MAP_W);
+	for (uint i = 0; i < g_visited.length(); i++) g_visited[i] = false;
 	g_in_water = false;
 	g_depth = 0;
 	g_brutus_stage = 0;
@@ -217,7 +230,7 @@ void report_bearings() {
 void report_inventory() {
 	string s = "You have ";
 	int n = 0;
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (g_weapons[i] == "") continue;
 		if (n > 0) s += ", ";
 		s += g_weapons[i] + ", " + g_ammo[i] + " rounds";
@@ -277,7 +290,14 @@ void report_alerts() {
 	else say(T(n + " guards are on alert.", n + " 名守卫处于警戒状态。"));
 }
 
+// 真人录音优先：有 r<n>.wav 就放录音，中文模式等录音播完再读字幕；没有录音才退回屏幕阅读器
 void radio(int n) {
+	string wav = "sounds/r" + n + ".wav";
+	if (file_exists(wav)) {
+		if (g_lang == 1) narrate(wav, radio_zh(n));
+		else narrate(wav, "");
+		return;
+	}
 	string line = radio_line(n);
 	if (line != "") say(line, true);
 }
@@ -355,7 +375,7 @@ void enter_cell(int x, int y) {
 		say("You found a remote controlled missile launcher, five missiles.", true);
 	} else if (c == C_RBOMB) {
 		set_cell(x, y, C_EMPTY);
-		g_ammo[2] += 3;
+		g_ammo[7] += 3;
 		say("You found three bombs.", true);
 	} else if (c == C_MINE) {
 		if (!g_mines_dead) {
@@ -419,6 +439,7 @@ void try_move(int dir) {
 	g_px = nx;
 	g_py = ny;
 	sync_pos();
+	g_visited[g_py * MAP_W + g_px] = true;
 	if (g_in_water && cell(nx, ny) != C_WATER) {
 		g_in_water = false;
 		g_depth = 0;
@@ -663,8 +684,40 @@ void use_weapon() {
 			} else say("The sword misses.", false);
 		} else say("You swing at nothing.", false);
 	} else if (g_selected == 2) {
-		sfx("sounds/launch.wav");
+		sfx("sounds/needlelaunch.wav");
 		spend_ammo(2);
+		if (guards_at(g_px, g_py, gi)) {
+			say(T("You cannot throw a needle at a guard you are standing on.", "你站在守卫身上时没法扔毒针。"), true);
+		} else {
+			bool hit = false;
+			for (int d = 1; d <= 10 && !hit; d++) {
+				if (guards_at(g_px, g_py - d, gi)) {
+					guards_poison_at(g_px, g_py - d, 15);
+					sfx("sounds/needlehit.wav");
+					say(T("The needle is in. The poison is working.", "毒针刺中了，毒正在发作。"), true);
+					hit = true;
+				}
+			}
+			if (!hit) say(T("The needle hits the floor.", "毒针扎在地上。"), true);
+		}
+	} else if (g_selected == 3) {
+		sfx("sounds/wcontrol.wav");
+		spend_ammo(3);
+		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(100));
+		else say("The laser burns a hole in the wall.", false);
+	} else if (g_selected == 4) {
+		if (g_missile) missile_explode(g_mx, g_my);
+		else missile_launch();
+	} else if (g_selected == 5) {
+		g_reflector_on = true;
+		g_reflector_timer.restart();
+		sfx("sounds/reflector.wav");
+		say("The bullet reflector is up. Thirty seconds of immunity.", true);
+	} else if (g_selected == 6) {
+		mcb_cast();
+	} else if (g_selected == 7) {
+		sfx("sounds/launch.wav");
+		spend_ammo(7);
 		if (g_machine_off && !g_machine_blown && distance_to(MACHINE_X, MACHINE_Y) <= 3) {
 			blow_machine();
 			return;
@@ -676,23 +729,6 @@ void use_weapon() {
 		sfx("sounds/explode.wav");
 		guards_hurt_radius(g_px, g_py, 2, 60);
 		say("The bomb goes off.", false);
-	} else if (g_selected == 3) {
-		sfx("sounds/wcontrol.wav");
-		spend_ammo(3);
-		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(100));
-		else say("The laser burns a hole in the wall.", false);
-	} else if (g_selected == 4) {
-		sfx("sounds/launch.wav");
-		spend_ammo(4);
-		say("The missile is away.", true);
-	} else if (g_selected == 5) {
-		g_reflector_on = true;
-		g_reflector_timer.restart();
-		sfx("sounds/reflector.wav");
-		say("The bullet reflector is up. Thirty seconds of immunity.", true);
-	} else if (g_selected == 6) {
-		sfx("sounds/wcontrolhit.wav");
-		spend_ammo(6);
 	}
 }
 
@@ -727,7 +763,7 @@ string save_to_text() {
 	s += "" + b2i(g_panel_done) + "|" + b2i(g_has_key) + "|" + b2i(g_has_card) + "|";
 	s += "" + b2i(g_machine_off) + "|" + b2i(g_machine_blown) + "|" + b2i(g_mines_dead) + "|";
 	s += "" + b2i(g_has_masterkey) + "\n";
-	for (int i = 0; i < 7; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
+	for (int i = 0; i < 8; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
 	return s;
 }
 
@@ -748,13 +784,13 @@ bool load_from_text(const string &in text) {
 	g_machine_blown = parse_int(f[9]) == 1;
 	g_mines_dead = parse_int(f[10]) == 1;
 	g_has_masterkey = parse_int(f[11]) == 1;
-	g_weapons.resize(7);
-	g_ammo.resize(7);
-	for (int i = 0; i < 7; i++) {
+	g_weapons.resize(8);
+	g_ammo.resize(8);
+	for (int i = 0; i < 8; i++) {
 		g_weapons[i] = "";
 		g_ammo[i] = 0;
 	}
-	for (int i = 1; i < 8 && i < int(lines.length()); i++) {
+	for (int i = 1; i < 9 && i < int(lines.length()); i++) {
 		string[] w = lines[i].split("|");
 		if (w.length() < 2) continue;
 		g_weapons[i - 1] = w[0];
@@ -791,6 +827,7 @@ int menu_choose(const string &in title, array<string> &in items) {
 	say(title + ". " + items[0], true);
 	while (true) {
 		wait(10);
+		tick_subtitle();
 		if (key_pressed(KEY_UP)) {
 			sel--;
 			if (sel < 0) sel = int(items.length()) - 1;
@@ -894,7 +931,11 @@ void handle_ctrl_keys() {
 void handle_discrete_keys() {
 	if (key_pressed(KEY_RETURN)) { toggle_door(); return; }
 	if (key_pressed(KEY_SPACE)) { use_weapon(); return; }
-	if (key_pressed(KEY_T)) { report_bearings(); return; }
+	if (key_pressed(KEY_T)) {
+		if (g_missile) missile_report();
+		else report_bearings();
+		return;
+	}
 	if (key_pressed(KEY_L)) { report_coords(); return; }
 	if (key_pressed(KEY_I)) { report_inventory(); return; }
 	if (key_pressed(KEY_H)) { report_health(); return; }
@@ -905,8 +946,13 @@ void handle_discrete_keys() {
 	}
 	if (key_pressed(KEY_S)) { report_status(); return; }
 	if (key_pressed(KEY_A)) { report_ammo(); return; }
+	if (key_pressed(KEY_B)) { buy_ammo(); return; }
 	if (key_pressed(KEY_C)) { report_alerts(); return; }
-	if (key_pressed(KEY_V)) { say("Visited tracking is not implemented yet.", true); return; }
+	if (key_pressed(KEY_V)) {
+		if (g_visited[g_py * MAP_W + g_px]) say(T("You have been here before.", "你来过这里。"), true);
+		else say(T("This is a new spot.", "这里是新的地方。"), true);
+		return;
+	}
 	if (key_pressed(KEY_D)) {
 		if (g_in_water) say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true);
 		else say("You are not in water.", true);
@@ -929,7 +975,7 @@ void handle_discrete_keys() {
 	}
 	if (key_pressed(KEY_ESCAPE)) { in_game_menu(); return; }
 	uint base = KEY_1;
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (key_pressed(base + uint(i))) { select_weapon(i); return; }
 	}
 }
@@ -957,6 +1003,168 @@ void tick_machine() {
 		say("The cloning machine is off. Now destroy it before it can be restarted.", true);
 		radio(9);
 	}
+}
+
+// ---- 遥控导弹（原版 RemoteControlMissile / missileCommand）----
+
+void missile_launch() {
+	spend_ammo(4);
+	g_missile = true;
+	g_mx = g_px;
+	g_my = g_py;
+	g_mdir = DIR_N;
+	g_mspeed = 1;
+	g_mtimer.restart();
+	sfx("sounds/launch.wav");
+	say(T("The missile is away, heading north. Up and down change speed, left and right steer, space detonates it.",
+	      "导弹已发射，向北飞。上下改变速度，左右转向，空格引爆。"), true);
+}
+
+void missile_report() {
+	say(T("The missile is at X " + g_mx + ", Y " + g_my + ", heading " + dir_name(g_mdir) + ", speed " + g_mspeed + ".",
+	      "导弹在 X " + g_mx + "，Y " + g_my + "，朝" + dir_name(g_mdir) + "，速度 " + g_mspeed + "。"), true);
+}
+
+void missile_explode(int x, int y) {
+	if (!g_missile) return;
+	g_missile = false;
+	sfx_at("sounds/explode.wav", float(x), float(y));
+	guards_hurt_radius(x, y, 1, 50);
+	if (cell(x, y) == C_WALL) set_cell(x, y, C_PASSAGE);
+	say(T("The missile explodes.", "导弹爆炸了。"), true);
+}
+
+void missile_tick() {
+	if (!g_missile) return;
+	int interval = 620 - g_mspeed * 100;
+	if (interval < 120) interval = 120;
+	if (!g_mtimer.has_elapsed(interval)) return;
+	g_mtimer.restart();
+	int dx, dy;
+	step_dir(g_mdir, dx, dy);
+	int nx = g_mx + dx;
+	int ny = g_my + dy;
+	if (!in_bounds(nx, ny)) {
+		missile_explode(g_mx, g_my);
+		return;
+	}
+	int gi;
+	if (guards_at(nx, ny, gi)) {
+		g_mx = nx;
+		g_my = ny;
+		missile_explode(nx, ny);
+		return;
+	}
+	int c = cell(nx, ny);
+	if (blocked_cell(c) || c == C_MINE || c == C_MINECONTROL) {
+		missile_explode(nx, ny);
+		return;
+	}
+	g_mx = nx;
+	g_my = ny;
+	sfx_at("sounds/gmove.wav", float(g_mx), float(g_my));
+}
+
+void handle_missile_input() {
+	if (key_pressed(KEY_UP)) {
+		g_mspeed++;
+		if (g_mspeed > 5) g_mspeed = 5;
+		say(T("Speed " + g_mspeed + ".", "速度 " + g_mspeed + "。"), true);
+		return;
+	}
+	if (key_pressed(KEY_DOWN)) {
+		g_mspeed--;
+		if (g_mspeed < 1) g_mspeed = 1;
+		say(T("Speed " + g_mspeed + ".", "速度 " + g_mspeed + "。"), true);
+		return;
+	}
+	if (key_pressed(KEY_LEFT)) {
+		g_mdir = (g_mdir + 3) % 4;
+		say(T("Heading " + dir_name(g_mdir) + ".", "朝" + dir_name(g_mdir) + "。"), true);
+		return;
+	}
+	if (key_pressed(KEY_RIGHT)) {
+		g_mdir = (g_mdir + 1) % 4;
+		say(T("Heading " + dir_name(g_mdir) + ".", "朝" + dir_name(g_mdir) + "。"), true);
+		return;
+	}
+	if (key_pressed(KEY_SPACE)) {
+		missile_explode(g_mx, g_my);
+		return;
+	}
+	if (key_pressed(KEY_T)) missile_report();
+}
+
+// ---- 心灵控制（原版 MCB / ControlChall）----
+
+void mcb_cast() {
+	if (g_control >= 0) {
+		g_control = -1;
+		say(T("You release the guard's mind.", "你放开了守卫的意识。"), true);
+		return;
+	}
+	spend_ammo(6);
+	for (int d = 1; d <= 20; d++) {
+		int gi;
+		if (guards_at(g_px, g_py - d, gi)) {
+			g_control = gi;
+			sfx_at("sounds/wcontrolhit.wav", float(g_gx[gi]), float(g_gy[gi]));
+			say(T("You are inside the guard's mind. Arrows move him, R pulls him to you, enter makes him open a door.",
+			      "你进入了守卫的意识。方向键控制他，R 把他拉到你身边，回车让他开门。"), true);
+			return;
+		}
+	}
+	say(T("There is no guard within twenty feet to the south.", "正南方二十英尺内没有守卫。"), true);
+}
+
+void release_control() {
+	if (g_control < 0) return;
+	g_control = -1;
+	say(T("You are back in your own body.", "你回到了自己的身体。"), true);
+}
+
+void handle_control_input() {
+	if (g_control < 0) return;
+	int i = g_control;
+	if (g_gstate[i] == GSTATE_DEAD) { g_control = -1; return; }
+	if (!g_step_timer.has_elapsed(200)) return;
+	if (key_down(KEY_UP)) { if (guard_walkable(g_gx[i], g_gy[i] + 1)) g_gy[i]++; g_step_timer.restart(); }
+	else if (key_down(KEY_DOWN)) { if (guard_walkable(g_gx[i], g_gy[i] - 1)) g_gy[i]--; g_step_timer.restart(); }
+	else if (key_down(KEY_LEFT)) { if (guard_walkable(g_gx[i] - 1, g_gy[i])) g_gx[i]--; g_step_timer.restart(); }
+	else if (key_down(KEY_RIGHT)) { if (guard_walkable(g_gx[i] + 1, g_gy[i])) g_gx[i]++; g_step_timer.restart(); }
+	else if (key_pressed(KEY_R)) {
+		g_gx[i] = g_px;
+		g_gy[i] = g_py;
+		sfx_at("sounds/gmove.wav", float(g_px), float(g_py));
+		say(T("The guard now stands on your sector.", "守卫站到了你这一格。"), true);
+	} else if (key_pressed(KEY_RETURN)) {
+		toggle_door();
+	}
+}
+
+// ---- 买弹药（原版 BuyAmunition：每发 5 分）----
+
+void buy_ammo() {
+	if (g_weapons[g_selected] == "") {
+		say("You have no weapon selected.", true);
+		return;
+	}
+	if (g_selected == 6) {
+		say(T("You cannot buy more of this weapon.", "这件武器买不到更多。"), true);
+		return;
+	}
+	int unit = 5;
+	int want = 10;
+	int can = g_points / unit;
+	if (can <= 0) {
+		say(T("You need at least five points for one round.", "至少要有五分才能买一发。"), true);
+		return;
+	}
+	if (can > want) can = want;
+	g_ammo[g_selected] += can;
+	g_points -= can * unit;
+	sfx("sounds/obtain.wav");
+	say(T("You buy " + can + " rounds for " + (can * unit) + " points.", "你用 " + (can * unit) + " 分买了 " + can + " 发。"), true);
 }
 
 // ---- 最后一战：Brutus 三个阶段（原版 HasKilledBrutus / Brutus2 / Mouse）----
@@ -1046,8 +1254,20 @@ void play_game() {
 	g_second_timer.restart();
 	while (!g_quit) {
 		wait(5);
+		tick_subtitle();
 		if (g_dead) break;
-		if (shift_down()) handle_shift_keys();
+		if (key_pressed(KEY_ESCAPE)) {
+			if (g_missile) missile_explode(g_mx, g_my);
+			if (g_control >= 0) g_control = -1;
+			in_game_menu();
+		} else if (g_missile) {
+			handle_missile_input();
+			missile_tick();
+		} else if (g_control >= 0 && g_selected == 6) {
+			handle_control_input();
+		} else if (g_control >= 0) {
+			release_control();
+		} else if (shift_down()) handle_shift_keys();
 		else if (ctrl_down()) handle_ctrl_keys();
 		else {
 			handle_discrete_keys();
@@ -1081,7 +1301,8 @@ void main() {
 		exit();
 	}
 	music_play("sounds/menus.wav", true);
-	say(intro_text(), true);
+	// 原版开场是真人录音（版权信息），放录音；中文模式再读中文字幕
+	narrate("sounds/intro.wav", g_lang == 1 ? intro_audio_zh() : "");
 	main_menu();
 	music_stop();
 }

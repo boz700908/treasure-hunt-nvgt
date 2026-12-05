@@ -4,6 +4,7 @@ void speak(string text, bool interrupt = true) {
 }
 
 #include "world.nvgt"
+#include "lang.nvgt"
 #include "strings.nvgt"
 
 string res = "";

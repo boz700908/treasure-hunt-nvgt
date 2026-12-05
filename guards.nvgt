@@ -33,6 +33,7 @@ array<int> g_gshoot_rate;
 array<int> g_gdirx;
 array<int> g_gdiry;
 array<int> g_gunseen;
+array<int> g_gpoison;
 int g_guard_count = 0;
 int g_guard_alert = 0;
 int g_detect_range = 1;
@@ -93,6 +94,7 @@ void guards_reset() {
 	g_gdirx.resize(GUARD_MAX);
 	g_gdiry.resize(GUARD_MAX);
 	g_gunseen.resize(GUARD_MAX);
+	g_gpoison.resize(GUARD_MAX);
 	for (int i = 0; i < GUARD_MAX; i++) {
 		g_gx[i] = 0;
 		g_gy[i] = 0;
@@ -106,6 +108,7 @@ void guards_reset() {
 		g_gdirx[i] = 1;
 		g_gdiry[i] = 1;
 		g_gunseen[i] = 0;
+		g_gpoison[i] = 0;
 	}
 	g_guard_count = 0;
 	g_guard_alert = 0;
@@ -226,6 +229,12 @@ void guard_hurt(int i, int dmg) {
 	guard_sound_at("sounds/challgrunt.wav", i, 0);
 }
 
+void guards_poison_at(int x, int y, int turns) {
+	int idx;
+	if (!guards_at(x, y, idx)) return;
+	g_gpoison[idx] += turns;
+}
+
 void guards_hurt_at(int x, int y, int dmg) {
 	int idx;
 	if (guards_at(x, y, idx)) guard_hurt(idx, dmg);
@@ -321,6 +330,12 @@ void guard_bomb(int i) {
 void guards_tick() {
 	for (int i = 0; i < g_guard_count; i++) {
 		if (g_gstate[i] == GSTATE_DEAD) continue;
+		// 中毒：每拍掉 4 点血（原版毒针是持续掉血）
+		if (g_gpoison[i] > 0) {
+			g_gpoison[i]--;
+			g_ghp[i] -= 4;
+			if (g_ghp[i] <= 0) { guard_dies(i); continue; }
+		}
 		int dx = guard_abs(g_gx[i] - g_px);
 		int dy = guard_abs(g_gy[i] - g_py);
 		// 原版 ScanForChar：玩家潜到 10 英尺以下守卫就看不见

@@ -84,36 +84,71 @@ string region_of(int x, int y) {
 string weapon_name(int slot) {
 	if (slot == 0) return T("gun", "手枪");
 	if (slot == 1) return T("sword", "剑");
-	if (slot == 2) return T("bombs", "炸弹");
+	if (slot == 2) return T("poisoned needles", "毒针");
 	if (slot == 3) return T("laser gun", "激光枪");
 	if (slot == 4) return T("remote controlled missile launcher", "遥控导弹发射器");
 	if (slot == 5) return T("bullet reflector", "子弹反射罩");
 	if (slot == 6) return T("mental capacity breacher", "心灵突破器");
+	if (slot == 7) return T("bombs", "炸弹");
 	return "nothing";
 }
 
 // ---- 剧情 / 无线电（原版 r1..r18.wav）-------------------------------
 
+// 原版真人录音的 TSS 剧情台词（r1..r17.wav），文本按实际录音逐字校对（见 docs/narration-audio-check.md）
 string radio_line(int index) {
-	if (index == 1) return "Audient online. Global positioning active. Welcome to the mission, agent.";
-	if (index == 2) return "This is control. You are inside Brutus's underground base. Move carefully down there.";
-	if (index == 3) return "Good. The panel accepted the code. The machine is authorized to run now.";
-	if (index == 4) return "The guards have been set on high alert. Expect them to shoot first.";
-	if (index == 5) return "The chest is what you need next. It carries the key to the vault.";
-	if (index == 6) return "You have the key. Get to the vault and take the shutdown card out of it.";
-	if (index == 7) return "That was the vault. Now get the card back to the control panel.";
-	if (index == 8) return "Card accepted. The machine is shutting down. Hold on, they know you are in there.";
-	if (index == 9) return "The machine is off. Now destroy it before anyone can start it again.";
-	if (index == 10) return "Careful. The vault is surrounded by mine fields. Find the mine control center.";
-	if (index == 11) return "Those mines are live. Blow up the control center to disable them.";
-	if (index == 12) return "The mine field is dead. Nothing in there can hurt you now.";
-	if (index == 13) return "Brutus has taken over personally. He is coming for you.";
-	if (index == 14) return "That is Brutus. He is fast, and he does not miss often. Keep moving.";
-	if (index == 15) return "Brutus is down. Finish the machine and get out of here.";
-	if (index == 16) return "The machine is gone. Get back to your entry point.";
-	if (index == 17) return "Almost there. The exit is to the north.";
-	if (index == 18) return "Mission complete, agent. Brutus will not be cloning anyone else.";
+	if (index == 1) return "Munawar, take note that the supply room must be restocked.";
+	if (index == 2) return "That key should be the one to the weaponry and the panel.";
+	if (index == 3) return "Good work. Now take care of the mine control center.";
+	if (index == 4) return "Wow, you are doing very well. Seems like there was water under the mines. Swim across to the chest now.";
+	if (index == 5) return "Nice job! Now get back to the vault. The authorization card should be there.";
+	if (index == 6) return "Holy hell, Munawar! Take cover!";
+	if (index == 7) return "What? That appears to be Brutus. Too bad, you will have to fight him.";
+	if (index == 8) return "Excellent work, Munawar. You are doing very well, but be patient, the machine should shut off soon.";
+	if (index == 9) return "Okay, it is off. But be careful of the camera. Do not get too close. There should be a way to destroy it from a long shot though.";
+	if (index == 10) return "Oh no! Be careful! That looks like Brutus's experiment!";
+	if (index == 11) return "Oh, job well done. Hang in there, we will be landing a chopper on Brutus's roof, then we will send someone inside to pick you up.";
+	if (index == 12) return "Munawar! Munawar! Can you hear me? Munawar! Munawar! Hahahahaha!";
+	if (index == 13) return "Hey, that must be the supply room!";
+	if (index == 14) return "That looks like the panel room. The control panel should be in the northeast corner.";
+	if (index == 15) return "That appears to be the weaponry. The weapons are in the corners of the room.";
+	if (index == 16) return "Munawar, your health is dangerously low.";
+	if (index == 17) return "Oh damn! Munawar! Run! Run!";
 	return "";
+}
+
+// 对应中文字幕（中文模式下，播完真人录音再朗读）
+string radio_zh(int index) {
+	if (index == 1) return "穆纳瓦，注意，补给室必须补充物资。";
+	if (index == 2) return "那把钥匙应该是开武器库和控制面板的。";
+	if (index == 3) return "干得好。现在去解决雷区控制中心。";
+	if (index == 4) return "哇，你做得非常好。看来雷区下面原来是水。现在游到箱子那边去。";
+	if (index == 5) return "漂亮！现在回金库去，授权卡应该在那里。";
+	if (index == 6) return "我的天，穆纳瓦！找掩体！";
+	if (index == 7) return "什么？那好像是布鲁图斯。真糟糕，你得和他打一场。";
+	if (index == 8) return "干得漂亮，穆纳瓦。你做得很好，但要有耐心，机器很快就会停下来。";
+	if (index == 9) return "好，它停了。但要小心摄像头，别靠太近。应该有办法远距离把它毁掉。";
+	if (index == 10) return "哦不！小心！那看起来像布鲁图斯的实验体！";
+	if (index == 11) return "干得好。撑住，我们会派直升机落到布鲁图斯的屋顶，然后派人进去接你。";
+	if (index == 12) return "穆纳瓦！穆纳瓦！你听得见我吗？穆纳瓦！穆纳瓦！哈哈哈哈！";
+	if (index == 13) return "嘿，那一定是补给室！";
+	if (index == 14) return "那看起来是面板室。控制面板应该在东北角。";
+	if (index == 15) return "那应该是武器库。武器都放在房间的角落里。";
+	if (index == 16) return "穆纳瓦，你的生命值已经非常危险了。";
+	if (index == 17) return "该死！穆纳瓦！快跑！快跑！";
+	return "";
+}
+
+string intro_audio_text() {
+	return "Treasure Hunt version 4, copyrighted 2002 to 2004 by Munawar Bijani and the BPC Programs software division. "
+	"This game is written by Munawar Bijani, sounds produced by Philip Bennefall, music composed by Kelly Sapergia. "
+	"Press space or enter to continue.";
+}
+
+string intro_audio_zh() {
+	return "寻宝行动 第四版，2002 至 2004 年版权所有，穆纳瓦·比贾尼与 BPC Programs 软件部。"
+	"游戏编写：穆纳瓦·比贾尼；音效制作：菲利普·本尼福尔；音乐作曲：凯莉·萨佩吉亚。"
+	"按空格或回车继续。";
 }
 
 string intro_text() {

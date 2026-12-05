@@ -79,3 +79,52 @@ void music_volume(int delta) {
 	if (g_music_volume < -40) g_music_volume = -40;
 	if (@g_music != null) g_music.volume = g_music_volume;
 }
+
+// ---- 真人录音（原版 r1..r17、intro）播放，以及“播完再读字幕” ----
+sound@ g_narr = null;
+string g_sub_text = "";
+timer g_sub_timer;
+int g_sub_delay = 0;
+
+// 播放一段真人录音；subtitle 不为空时，等录音放完再朗读它（中文模式下的字幕）
+void narrate(const string &in wav, const string &in subtitle) {
+	if (@g_narr != null) {
+		try { g_narr.stop(); } catch { }
+		@g_narr = null;
+	}
+	g_sub_text = "";
+	@g_narr = sound();
+	bool ok = false;
+	try { ok = g_narr.load(wav); } catch { ok = false; }
+	if (!ok) {
+		@g_narr = null;
+		if (subtitle != "") speak(subtitle, true);
+		return;
+	}
+	int ms = 2500;
+	try {
+		g_narr.volume = 0;
+		g_narr.play();
+		ms = int(g_narr.length_in_milliseconds);
+	} catch { }
+	if (subtitle != "") {
+		g_sub_text = subtitle;
+		g_sub_delay = ms + 120;
+		g_sub_timer.restart();
+	}
+}
+
+void tick_subtitle() {
+	if (g_sub_text == "") return;
+	if (!g_sub_timer.has_elapsed(g_sub_delay)) return;
+	string s = g_sub_text;
+	g_sub_text = "";
+	speak(s, true);
+}
+
+void narrate_stop() {
+	if (@g_narr != null) {
+		try { g_narr.stop(); } catch { }
+		@g_narr = null;
+	}
+}
