@@ -599,53 +599,57 @@ void door_coords(int dir, int &out x, int &out y) {
 }
 
 void toggle_door() {
-	int d = adjacent_door_dir();
-	if (d < 0) {
-		say("There is no door beside you.", true);
-		return;
+	// 原版 OpenOrCloseDoor：玩家所在格 + 东南西北四个邻格的门全部切换
+	array<int> cx(5);
+	array<int> cy(5);
+	cx[0] = g_px; cy[0] = g_py;
+	cx[1] = g_px - 1; cy[1] = g_py;
+	cx[2] = g_px + 1; cy[2] = g_py;
+	cx[3] = g_px; cy[3] = g_py - 1;
+	cx[4] = g_px; cy[4] = g_py + 1;
+	bool toggled = false;
+	for (int i = 0; i < 5; i++) {
+		if (cx[i] < 1 || cx[i] > MAP_W || cy[i] < 1 || cy[i] > MAP_H) continue;
+		int c = cell(cx[i], cy[i]);
+		if (c == C_CLOSEDDOOR) {
+			set_cell(cx[i], cy[i], C_OPENDOOR);
+			toggled = true;
+		} else if (c == C_OPENDOOR) {
+			set_cell(cx[i], cy[i], C_CLOSEDDOOR);
+			toggled = true;
+			if (cx[i] == g_px && cy[i] == g_py) {
+				sfx("sounds/closedoor.wav");
+				player_hurt(100);
+				say(T("The door closes on you.", "门夹在你身上了。"), true);
+				return;
+			}
+		}
 	}
-	int x, y;
-	door_coords(d, x, y);
-	int c = cell(x, y);
-	if (c == C_LOCKEDDOOR) {
-		sfx("sounds/doorlock.wav");
-		say(T("locked door. Shift enter unlocks it with the master key.", "锁着的门。按住 Shift 再按回车用万能钥匙解锁。"), true);
-		return;
-	}
-	if (c == C_CLOSEDDOOR) {
-		set_cell(x, y, C_OPENDOOR);
-		sfx("sounds/opendoor.wav");
-		say("open door", true);
-	} else if (c == C_OPENDOOR) {
-		set_cell(x, y, C_CLOSEDDOOR);
-		sfx("sounds/closedoor.wav");
-		say("closed door", true);
-	}
+	if (!toggled) say("There is no door here.", true);
 }
 
 void lock_door() {
-	int d = adjacent_door_dir();
-	if (d < 0) {
-		say("There is no door beside you.", true);
-		return;
-	}
-	int x, y;
-	door_coords(d, x, y);
-	int c = cell(x, y);
+	// 原版 LockUnlockDoor + LOUD：需要万能钥匙，四个邻格的 关门↔锁门 互换
 	if (!g_has_masterkey) {
 		sfx("sounds/denied.wav");
 		say("no master key", true);
 		return;
 	}
-	if (c == C_LOCKEDDOOR) {
-		set_cell(x, y, C_CLOSEDDOOR);
-		sfx("sounds/doorunlock.wav");
-		say("unlocked door", true);
-	} else if (c == C_CLOSEDDOOR || c == C_OPENDOOR) {
-		set_cell(x, y, C_LOCKEDDOOR);
-		sfx("sounds/doorlock.wav");
-		say("locked door", true);
+	array<int> cx(4);
+	array<int> cy(4);
+	cx[0] = g_px - 1; cy[0] = g_py;
+	cx[1] = g_px + 1; cy[1] = g_py;
+	cx[2] = g_px; cy[2] = g_py - 1;
+	cx[3] = g_px; cy[3] = g_py + 1;
+	bool toggled = false;
+	for (int i = 0; i < 4; i++) {
+		if (cx[i] < 1 || cx[i] > MAP_W || cy[i] < 1 || cy[i] > MAP_H) continue;
+		int c = cell(cx[i], cy[i]);
+		if (c == C_CLOSEDDOOR) { set_cell(cx[i], cy[i], C_LOCKEDDOOR); toggled = true; }
+		else if (c == C_LOCKEDDOOR) { set_cell(cx[i], cy[i], C_CLOSEDDOOR); toggled = true; }
 	}
+	if (!toggled) say("There is no door beside you.", true);
+	else say(T("Doors toggled between locked and unlocked.", "旁边的门在锁定和解锁之间切换了。"), true);
 }
 
 // ---- 任务物件 ----
