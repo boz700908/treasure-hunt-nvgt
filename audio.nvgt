@@ -80,51 +80,25 @@ void music_volume(int delta) {
 	if (@g_music != null) g_music.volume = g_music_volume;
 }
 
-// ---- 真人录音（原版 r1..r17、intro）播放，以及“播完再读字幕” ----
-sound@ g_narr = null;
-string g_sub_text = "";
-timer g_sub_timer;
-int g_sub_delay = 0;
-
-// 播放一段真人录音；subtitle 不为空时，等录音放完再朗读它（中文模式下的字幕）
+// ---- 真人录音（只有 r1..r17 是真人配音）播放；字幕与录音同时朗读 ----
+// 注意：不要用 sound 对象播报——之前用 sound 播 intro 时，播完游戏会卡死；
+// 这里和其它音效一样走 sound_pool 的 play_stationary，播完自然回收。
 void narrate(const string &in wav, const string &in subtitle) {
-	if (@g_narr != null) {
-		try { g_narr.stop(); } catch { }
-		@g_narr = null;
+	if (@g_sfx != null) {
+		try { g_sfx.play_stationary(wav, false); } catch { }
 	}
-	g_sub_text = "";
-	@g_narr = sound();
-	bool ok = false;
-	try { ok = g_narr.load(wav); } catch { ok = false; }
-	if (!ok) {
-		@g_narr = null;
-		if (subtitle != "") speak(subtitle, true);
-		return;
-	}
-	try {
-		g_narr.volume = 0;
-		g_narr.play();
-	} catch { }
-	// 字幕与录音同时开始：录音没法等，等它播完字幕就来不及听了
+	// 中文模式下字幕和录音同时开始，不能等录音播完
 	if (subtitle != "") speak(subtitle, false);
 }
 
 void tick_subtitle() {
-	if (g_sub_text == "") return;
-	if (!g_sub_timer.has_elapsed(g_sub_delay)) return;
-	string s = g_sub_text;
-	g_sub_text = "";
-	speak(s, true);
+	// 保留接口：现在字幕与录音同时播，不需要排队
 }
 
 void narrate_stop() {
-	if (@g_narr != null) {
-		try { g_narr.stop(); } catch { }
-		@g_narr = null;
-	}
 }
 
-// Shift+PageUp / Shift+PageDown：静音 / 满音量
+// Shift+PageUp / Shift+PageDown：静音 / 满音量（面板里也用）
 void music_mute() {
 	g_music_volume = -40;
 	if (@g_music != null) g_music.volume = g_music_volume;

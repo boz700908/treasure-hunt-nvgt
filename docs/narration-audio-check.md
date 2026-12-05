@@ -1,12 +1,15 @@
 # 朗读音频与文本对照表（全量核对）
 
-原版 `sounds/` 里的朗读分两类：**真人录音**（Philip Bennefall 录的剧情/菜单）和 **2004 年的合成语音**（Audient 的单词提示）。
+原版 `sounds/` 里的朗读分两类：**真人录音**（Philip Bennefall 录的剧情）和 **2004 年的合成语音**（开场版权、菜单、物品/状态提示）。
+
+> **2026-12-05 更正（用户指出）**：`intro.wav`（开场版权）与 `menu_*.wav`、`mnureg*.wav` 同样是**合成语音**，不是真人。
+> 因此本版**只保留 `r1..r17.wav` 这 17 段真人剧情配音**；开场、声音教学、菜单全部改由屏幕阅读器朗读。
 
 本移植的规则：**真人录音保留并直接播放**，合成语音全部删掉、改由屏幕阅读器朗读；中文模式下播放真人录音后会再读一遍中文字幕。
 
 下表是用 faster-whisper（base.en）对原音频做语音识别得到的实际台词，和本工程使用的文本逐条对照。
 
-## 一、保留并播放的真人录音（19 个）
+## 一、保留并播放的真人录音（17 个剧情段）
 
 | 文件 | 时长 | 语音识别出的实际台词（ASR） | 工程里使用的文本 | 一致 |
 | --- | --- | --- | --- | --- |
@@ -27,7 +30,7 @@
 | `r15.wav` | 5.25s | That appears to be the weaponry. The weapons are in the corners of the room. | That appears to be the weaponry. The weapons are in the corners of the room. | ✅ |
 | `r16.wav` | 3.75s | Moon I work, your health is dangerously low. | Munawar, your health is dangerously low. | ✅ |
 | `r17.wav` | 4.5s | Oh damn! Moonawar! Run! Run! | Oh damn! Munawar! Run! Run! | ✅ |
-| `narratives/intro.wav` | 13.37s | Treasure Hunt version 4, Copyrighted 2002-2004 by Munawar Bajani and the BPC program software division. This game is written by Munawar Bajani sounds produced by Philip Benfall Music composed by Kelly Soperja. Press spac | Treasure Hunt version 4, copyrighted 2002 to 2004 by Munawar Bijani and the BPC Programs software division. This game is written by Munawar Bijani, sounds produced by Philip Bennefall, music composed by Kelly Sapergia. P | ✅ |
+| ~~`narratives/intro.wav`~~（合成语音，已移除，改屏幕阅读器） | 13.37s | Treasure Hunt version 4, Copyrighted 2002-2004 by Munawar Bajani and the BPC program software division. This game is written by Munawar Bajani sounds produced by Philip Benfall Music composed by Kelly Soperja. Press spac | Treasure Hunt version 4, copyrighted 2002 to 2004 by Munawar Bijani and the BPC Programs software division. This game is written by Munawar Bijani, sounds produced by Philip Bennefall, music composed by Kelly Sapergia. P | ✅ |
 
 > 说明：ASR 会把专有名词听错（`Munawar` 被识别成 `Moonawar`/`No no war`，`Bennefall` 成 `Benfall`，`Sapergia` 成 `Soperja`，`shut off` 成 `shoot off`，`restocked` 成 `de-stocked`，`chopper on Brutus's roof` 成 `chopper and boobers roof`）。工程里的文本按**语义正确的拼写**整理，语序与录音一致；逐字差异仅限这些专有名词/同音词。
 

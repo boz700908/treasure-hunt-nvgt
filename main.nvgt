@@ -1383,20 +1383,20 @@ void tick_supply() {
 
 // ---- Learn game sounds（原版菜单里的声音教学，用真人录音讲解 + 对应音效）----
 void learn_sounds() {
-	array<string> paths;
-	paths.insert_last("sounds/menu_b1.wav");
-	paths.insert_last("sounds/menu_b2.wav");
-	paths.insert_last("sounds/menu_b3.wav");
-	paths.insert_last("sounds/menu_b4.wav");
-	paths.insert_last("sounds/menu_b5.wav");
-	paths.insert_last("sounds/menu_b6.wav");
-	paths.insert_last("sounds/menu_b7.wav");
-	paths.insert_last("sounds/menu_b8.wav");
-	paths.insert_last("sounds/menu_b9.wav");
-	paths.insert_last("sounds/menu_b10.wav");
-	paths.insert_last("sounds/menu_b11.wav");
-	paths.insert_last("sounds/menu_b12.wav");
-	paths.insert_last("sounds/menu_b13.wav");
+	array<string> dsc;
+	dsc.insert_last(T("Picking up an item.", "拾取物品。"));
+	dsc.insert_last(T("A guard is on your sector.", "守卫就在你这一格。"));
+	dsc.insert_last(T("The remote missile moves one step.", "遥控导弹前进一格。"));
+	dsc.insert_last(T("The remote missile progress signal.", "遥控导弹的推进信号。"));
+	dsc.insert_last(T("The control panel accepts your code.", "控制面板接受了密码。"));
+	dsc.insert_last(T("Wind howling through a passage.", "暗道里的风声。"));
+	dsc.insert_last(T("A guard launches a bomb.", "守卫投出炸弹。"));
+	dsc.insert_last(T("A guard fires his gun.", "守卫开枪。"));
+	dsc.insert_last(T("A guard spots you.", "守卫发现了你。"));
+	dsc.insert_last(T("You are in danger of being spotted.", "你正处在被发现的风险中。"));
+	dsc.insert_last(T("Menu click.", "菜单点击。"));
+	dsc.insert_last(T("Access denied.", "拒绝访问。"));
+	dsc.insert_last(T("The cartridge is empty.", "弹匣已空。"));
 	array<string> effects;
 	effects.insert_last("sounds/obtain.wav");
 	effects.insert_last("sounds/target.wav");
@@ -1412,10 +1412,10 @@ void learn_sounds() {
 	effects.insert_last("sounds/denied.wav");
 	effects.insert_last("sounds/empty.wav");
 	say(T("Learn game sounds. Press escape to stop at any time.", "声音教学。随时按 Esc 退出。"), true);
-	for (uint i = 0; i < paths.length(); i++) {
+	for (uint i = 0; i < dsc.length(); i++) {
 		if (key_pressed(KEY_ESCAPE)) break;
-		narrate(paths[i], "");
-		wait(1400);
+		say(dsc[i], true);
+		wait(1300);
 		sfx(effects[i]);
 		wait(700);
 	}
@@ -1423,8 +1423,7 @@ void learn_sounds() {
 }
 
 void show_about() {
-	narrate("sounds/intro.wav", g_lang == 1 ? intro_audio_zh() : "");
-	wait(1200);
+	say(intro_audio_text(), true);
 	say(T("Treasure Hunt was written by Munawar Bijani in 2004. This NVGT rewrite keeps the original map, sounds and recorded voice lines, and replaces the synthesised narration with your screen reader. Licensed under the GPL version 3.",
 	      "寻宝行动由穆纳瓦·比贾尼于 2004 年编写。本 NVGT 重写版保留原版地图、音效与真人录音，把合成语音提示换成了屏幕阅读器。以 GPL 第三版授权。"), true);
 }
@@ -1895,8 +1894,8 @@ void main() {
 		exit();
 	}
 	music_play("sounds/menus.wav", true);
-	// 原版开场是真人录音（版权信息），放录音；中文模式再读中文字幕
-	narrate("sounds/intro.wav", g_lang == 1 ? intro_audio_zh() : "");
+	// 开场版权信息：原版这段是合成语音，本版直接由屏幕阅读器朗读
+	say(intro_audio_text(), true);
 	main_menu();
 	music_stop();
 }

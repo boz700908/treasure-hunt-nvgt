@@ -312,4 +312,20 @@ void lang_init() {
 	tr_add("inventory listing.", "物品清单。");
 	tr_add("yes", "是");
 	tr_add("no", "否");
+
+	tr_add("Picking up an item.", "拾取物品。");
+	tr_add("A guard is on your sector.", "守卫就在你这一格。");
+	tr_add("The remote missile moves one step.", "遥控导弹前进一格。");
+	tr_add("The remote missile progress signal.", "遥控导弹的推进信号。");
+	tr_add("The control panel accepts your code.", "控制面板接受了密码。");
+	tr_add("Wind howling through a passage.", "暗道里的风声。");
+	tr_add("A guard launches a bomb.", "守卫投出炸弹。");
+	tr_add("A guard fires his gun.", "守卫开枪。");
+	tr_add("A guard spots you.", "守卫发现了你。");
+	tr_add("You are in danger of being spotted.", "你正处在被发现的风险中。");
+	tr_add("Menu click.", "菜单点击。");
+	tr_add("Access denied.", "拒绝访问。");
+	tr_add("The cartridge is empty.", "弹匣已空。");
+	tr_add("End of the sound list.", "声音列表播放完毕。");
+	tr_add("Learn game sounds. Press escape to stop at any time.", "声音教学。随时按 Esc 退出。");
 }
