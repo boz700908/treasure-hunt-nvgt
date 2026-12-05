@@ -474,6 +474,7 @@ void look(int dir) {
 		int c = cell(x, y);
 		if (c == C_EMPTY) continue;
 		if (c == C_PASSAGE) {
+			sfx_at("sounds/passageopening.wav", float(x), float(y));
 			say(feet_phrase(obj_name(C_PASSAGE), d), true);
 			return;
 		}
@@ -1219,6 +1220,8 @@ void tick_breath() {
 		g_health += 5;
 		if (g_health > g_max_health) g_health = g_max_health;
 	}
+	// 原版：水下待久了深度会自己增加
+	if (g_depth > 0 && g_depth < 30 && (mach_rand_depth() % 4) == 0) g_depth++;
 }
 
 void handle_water_input() {
@@ -1241,6 +1244,24 @@ void handle_water_input() {
 	else if (key_down(KEY_RIGHT)) { try_move(DIR_E); g_step_timer.restart(); }
 	else if (key_down(KEY_SPACE)) { try_move(DIR_N); g_step_timer.restart(); }
 	else if (shift_down() && key_down(KEY_SPACE)) { try_move(DIR_S); g_step_timer.restart(); }
+}
+
+int mach_rand_depth() {
+	// 简单的伪随机，够用即可
+	return guard_rand(4);
+}
+
+timer g_target_beep_timer;
+
+// 原版 TargetSound：和守卫同格时持续“目标”提示
+void tick_target_beep() {
+	if (g_guard_timer.has_elapsed(0)) { }
+	if (!g_target_beep_timer.has_elapsed(700)) return;
+	int gi;
+	if (guards_at(g_px, g_py, gi)) {
+		g_target_beep_timer.restart();
+		sfx("sounds/target.wav");
+	}
 }
 
 // ---- 主循环 ----
@@ -1282,6 +1303,7 @@ void play_game() {
 			guards_tick();
 		}
 		tick_breath();
+		tick_target_beep();
 		if (g_reflector_on && g_reflector_timer.has_elapsed(30000)) {
 			g_reflector_on = false;
 			say("The reflector shield is spent.", false);
