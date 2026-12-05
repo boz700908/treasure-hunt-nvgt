@@ -1,0 +1,81 @@
+// audio.nvgt — 音效与背景音乐（保留原游戏 wav，朗读全部走屏幕阅读器，见 strings.nvgt）
+
+sound_pool@ g_sfx = null;
+sound@ g_music = null;
+sound@ g_foot_a = null;
+sound@ g_foot_b = null;
+string g_music_name = "";
+int g_music_volume = -6;
+
+void audio_init() {
+	try {
+	if (@g_sfx == null) {
+		@g_sfx = sound_pool();
+		g_sfx.max_distance = 60;     // 60 格之外听不到
+		g_sfx.pan_step = 5;
+		g_sfx.volume_step = 2;
+		g_sfx.y_is_elevation = false; // 俯视地图：Y 是南北轴，不是高度
+	}
+	// 脚步预加载，走路时不必每次读盘
+	@g_foot_a = sound();
+	g_foot_a.load("sounds/footstep.wav");
+	@g_foot_b = sound();
+	g_foot_b.load("sounds/footstep2.wav");
+	} catch {
+		@g_sfx = null;
+		@g_foot_a = null;
+		@g_foot_b = null;
+	}
+}
+
+// 就地播放一个音效（脚步、开门、枪声等）
+void sfx(const string &in file, int volume = 0, int pitch = 100) {
+	if (@g_sfx == null) return;
+	try { g_sfx.play_stationary(file, false); } catch { }
+}
+
+// 世界里某个坐标发出的声音（守卫脚步、雷区警报等）
+void sfx_at(const string &in file, float sx, float sy, int volume = 0) {
+	if (@g_sfx == null) return;
+	try { g_sfx.play_2d(file, g_player_x, g_player_y, sx, sy, false); } catch { }
+}
+
+void footstep(bool left_foot) {
+	sound@ s;
+	if (left_foot) @s = g_foot_a;
+	else @s = g_foot_b;
+	if (@s == null) return;
+	s.volume = -3;
+	try { s.play(); } catch { }
+}
+
+void music_play(const string &in file, bool restart = false) {
+	if (file == g_music_name && !restart && @g_music != null && g_music.active) return;
+	music_stop();
+	@g_music = sound();
+	bool loaded = false;
+	try { loaded = g_music.load(file); } catch { loaded = false; }
+	if (!loaded) {
+		@g_music = null;
+		return;
+	}
+	g_music.looping = true;
+	g_music.volume = g_music_volume;
+	g_music.play();
+	g_music_name = file;
+}
+
+void music_stop() {
+	if (@g_music != null) {
+		try { g_music.stop(); } catch { }
+		@g_music = null;
+	}
+	g_music_name = "";
+}
+
+void music_volume(int delta) {
+	g_music_volume += delta;
+	if (g_music_volume > 0) g_music_volume = 0;
+	if (g_music_volume < -40) g_music_volume = -40;
+	if (@g_music != null) g_music.volume = g_music_volume;
+}

@@ -1,0 +1,241 @@
+// lang.nvgt — 双语支持（英文原文 + 简体中文）
+//
+// 设计：所有朗读都经过 say()/say_seq()，它们会先在词条表里查整句；
+// 由数字拼出来的句子（例如“生命值 350 点”）用 T(英文, 中文) 在拼句处选择语言。
+// 英文永远保留，随时可以切回去。
+
+int g_lang = 0;   // 0 = English, 1 = 简体中文
+
+string T(const string &in en, const string &in zh) {
+	if (g_lang == 1) return zh;
+	return en;
+}
+
+// 把模板里的 {n} 换成数字
+string fill_n(const string &in fmt, int n) {
+	string s = fmt;
+	int at = s.find("{n}");
+	if (at < 0) return s;
+	return s.substr(0, at) + n + s.substr(at + 3);
+}
+
+// 把模板里的 {a} {b} 换成两个字符串
+string fill_ss(const string &in fmt, const string &in a, const string &in b) {
+	string s = fmt;
+	int at = s.find("{a}");
+	if (at >= 0) s = s.substr(0, at) + a + s.substr(at + 3);
+	at = s.find("{b}");
+	if (at >= 0) s = s.substr(0, at) + b + s.substr(at + 3);
+	return s;
+}
+
+array<string> g_tr_en;
+array<string> g_tr_zh;
+
+void tr_add(const string &in en, const string &in zh) {
+	g_tr_en.insert_last(en);
+	g_tr_zh.insert_last(zh);
+}
+
+// 整句词条：查不到就原样返回（英文）
+string tr(const string &in text) {
+	if (g_lang == 0) return text;
+	for (uint i = 0; i < g_tr_en.length(); i++) {
+		if (g_tr_en[i] == text) return g_tr_zh[i];
+	}
+	return text;
+}
+
+void lang_init() {
+	if (g_tr_en.length() > 0) return;
+	// ---- 界面 / 菜单 ----
+	tr_add("Treasure Hunt", "寻宝行动");
+	tr_add("Start a new game", "开始新游戏");
+	tr_add("Load game", "读取存档");
+	tr_add("Instructions", "操作说明");
+	tr_add("Quit", "退出");
+	tr_add("Choose a difficulty", "选择难度");
+	tr_add("Easy", "简单");
+	tr_add("Moderate", "普通");
+	tr_add("Challenging", "困难");
+	tr_add("Impossible", "不可能");
+	tr_add("Game menu", "游戏菜单");
+	tr_add("Return to game", "返回游戏");
+	tr_add("Save game", "保存游戏");
+	tr_add("Status", "状态");
+	tr_add("Quit to main menu", "退回主菜单");
+	tr_add("Language", "语言 / Language");
+	tr_add("English", "英语");
+	tr_add("Chinese", "中文");
+	tr_add("Press enter to go back.", "按回车返回。");
+	tr_add("Game saved.", "游戏已保存。");
+	tr_add("Game loaded.", "存档已读取。");
+	tr_add("There is no saved game.", "没有找到存档。");
+	tr_add("The save file is damaged.", "存档文件已损坏。");
+	tr_add("Paused.", "已暂停。");
+	tr_add("Resumed.", "继续游戏。");
+	tr_add("Music volume down.", "背景音乐音量减小。");
+	tr_add("Music volume up.", "背景音乐音量增大。");
+	tr_add("The reflector shield is spent.", "反射罩能量用尽。");
+
+	// ---- 移动 / 障碍 ----
+	tr_add("Wall.", "墙。");
+	tr_add("The edge of the base.", "到了基地边缘。");
+	tr_add("The door is closed.", "门关着。");
+	tr_add("The door is locked.", "门锁着。");
+	tr_add("The door opens.", "门打开了。");
+	tr_add("The door closes.", "门关上了。");
+	tr_add("The door is unlocked.", "门解锁了。");
+	tr_add("That door is locked. Hold shift and press enter to unlock it with the master key.", "那扇门锁着。按住 Shift 再按回车，用万能钥匙解锁。");
+	tr_add("You do not have the master key.", "你没有万能钥匙。");
+	tr_add("There is no door beside you.", "你身边没有门。");
+
+	// ---- 望远镜 ----
+	tr_add("Nothing within twenty feet.", "二十英尺内什么都没有。");
+
+	// ---- 物件名 ----
+	tr_add("wall", "墙");
+	tr_add("water", "水");
+	tr_add("mine", "地雷");
+	tr_add("guard on the mine field", "雷区守卫");
+	tr_add("mine control center", "雷区控制中心");
+	tr_add("cloning machine", "克隆机器");
+	tr_add("vault", "金库");
+	tr_add("chest", "箱子");
+	tr_add("control panel", "控制面板");
+	tr_add("closed door", "关着的门");
+	tr_add("open door", "开着的门");
+	tr_add("locked door", "锁着的门");
+	tr_add("hidden passage", "暗道");
+	tr_add("laser gun", "激光枪");
+	tr_add("missile", "导弹");
+	tr_add("remote missile", "遥控导弹");
+	tr_add("guided missile", "制导导弹");
+	tr_add("bullet reflector", "子弹反射罩");
+	tr_add("bomb", "炸弹");
+	tr_add("mouse", "老鼠");
+	tr_add("guard", "守卫");
+	tr_add("guard with a key", "带钥匙的守卫");
+	tr_add("James Brutus", "詹姆斯·布鲁图斯");
+	tr_add("mind control unit", "心灵控制器");
+	tr_add("gun", "手枪");
+	tr_add("sword", "剑");
+	tr_add("bombs", "炸弹");
+	tr_add("remote controlled missile launcher", "遥控导弹发射器");
+	tr_add("mental capacity breacher", "心灵突破器");
+	tr_add("nothing", "没有");
+
+	// ---- 方位 ----
+	tr_add("north", "北");
+	tr_add("south", "南");
+	tr_add("east", "东");
+	tr_add("west", "西");
+	tr_add("northeast", "东北");
+	tr_add("northwest", "西北");
+	tr_add("southeast", "东南");
+	tr_add("southwest", "西南");
+	tr_add("here", "这里");
+	tr_add("the northeast part of the base", "基地东北部");
+	tr_add("the northwest part of the base", "基地西北部");
+	tr_add("the southeast part of the base", "基地东南部");
+	tr_add("the southwest part of the base", "基地西南部");
+
+	// ---- 任务物件交互 ----
+	tr_add("You are standing at the control panel. Press P to use it.", "你站在控制面板前。按 P 使用。");
+	tr_add("You are not standing at the control panel.", "你没有站在控制面板前。");
+	tr_add("The panel is already validated. Insert the shutdown card when you have it.", "面板已经验证通过。拿到关机卡后插进去。");
+	tr_add("You step away from the panel.", "你从面板前退开。");
+	tr_add("The panel accepts the code. You are validated.", "面板接受了密码，验证通过。");
+	tr_add("Access denied.", "拒绝访问。");
+	tr_add("You slide the card into the panel. The machine is powering down.", "你把卡插进面板。机器正在关机。");
+	tr_add("Something pulls you through the floor. You are standing deep inside the base now.", "有什么东西把你拉过地板。你现在站在基地深处。");
+	tr_add("The chest is empty.", "箱子是空的。");
+	tr_add("The chest is sealed. The control panel must validate you first.", "箱子是封着的。必须先通过控制面板验证。");
+	tr_add("You open the chest and take the key to the vault.", "你打开箱子，取出金库钥匙。");
+	tr_add("The vault is empty.", "金库是空的。");
+	tr_add("The vault is locked. You need the key from the chest.", "金库锁着。你需要箱子里的钥匙。");
+	tr_add("You unlock the vault and take the shutdown card.", "你打开金库，取出关机卡。");
+	tr_add("The cloning machine is here and it is powered down. Use a bomb on it.", "克隆机器在这里，已经断电。用炸弹炸掉它。");
+	tr_add("The cloning machine is running. Do not get too close.", "克隆机器还在运转，别靠太近。");
+	tr_add("This is the mine control center. Destroy it to disable the mine field.", "这是雷区控制中心。摧毁它就能让雷区失效。");
+	tr_add("You feel air moving. There is a hidden passage here.", "你感到有气流。这里有一条暗道。");
+
+	// ---- 武器 ----
+	tr_add("You have no weapon selected.", "你没有选择武器。");
+	tr_add("No ammunition left.", "没有弹药了。");
+	tr_add("You do not have that weapon.", "你没有这件武器。");
+	tr_add("The shot hits nothing.", "这一枪打空了。");
+	tr_add("The sword connects.", "剑砍中了。");
+	tr_add("The sword misses.", "剑挥空了。");
+	tr_add("You swing at nothing.", "你对着空气挥了一剑。");
+	tr_add("The bomb goes off.", "炸弹爆炸了。");
+	tr_add("The laser burns a hole in the wall.", "激光在墙上烧出一个洞。");
+	tr_add("The missile is away.", "导弹已发射。");
+	tr_add("The bullet reflector is up. Thirty seconds of immunity.", "反射罩已开启，三十秒内免疫子弹。");
+	tr_add("You found a laser gun, twenty charges.", "你找到一把激光枪，二十发。");
+	tr_add("You found a bullet reflector. Press 6 to use it.", "你找到一个子弹反射罩。按 6 使用。");
+	tr_add("You found a remote controlled missile launcher, five missiles.", "你找到遥控导弹发射器，五发。");
+	tr_add("You found three bombs.", "你找到三枚炸弹。");
+	tr_add("The explosion tears the cloning machine apart.", "爆炸把克隆机器撕成碎片。");
+	tr_add("The mine control center explodes. The mine field goes quiet.", "雷区控制中心被炸毁，雷区安静下来。");
+	tr_add("The mine field is gone. In its place is deep water. You will have to swim through it.", "雷区消失了，取而代之的是深水。你得潜过去。");
+
+	// ---- 水 ----
+	tr_add("You are in water. Up arrow rises, down arrow dives, space swims north, shift space swims south, left and right swim west and east. Press D for depth.", "你在水里。上箭头上升，下箭头下潜，空格向北游，Shift 加空格向南游，左右箭头向西或向东游。按 D 报深度。");
+	tr_add("You climb out of the water.", "你从水里爬出来。");
+	tr_add("You are not in water.", "你不在水里。");
+	tr_add("You are running out of air. Rise to the surface.", "你快没气了，浮上水面。");
+	tr_add("You run out of air and drown.", "你憋不住气，溺水而亡。");
+
+	// ---- 战斗 ----
+	tr_add("A guard is here.", "这里有守卫。");
+	tr_add("James Brutus is here.", "詹姆斯·布鲁图斯在这里。");
+	tr_add("The guard was carrying the master key. You take it.", "这名守卫带着万能钥匙，你把它收了起来。");
+	tr_add("No guards are on alert.", "没有守卫处于警戒状态。");
+	tr_add("One guard is on alert.", "有一名守卫处于警戒状态。");
+	tr_add("A guard's bullet finishes you off.", "一颗守卫的子弹结束了你。");
+	tr_add("You have died. Press enter to return to the main menu.", "你已经死亡。按回车回到主菜单。");
+	tr_add("The cloning machine is destroyed. You have completed your mission.", "克隆机器被摧毁了。任务完成。");
+	tr_add("You return to your starting point.", "你回到了出发点。");
+	tr_add("Visited tracking is not implemented yet.", "已访问记录还没实现。");
+
+	// ---- Brutus 最终战 ----
+	tr_add("James Brutus steps out of the machine room. He is between you and the machine.", "詹姆斯·布鲁图斯从机器间走了出来，挡在你和机器之间。");
+	tr_add("Brutus goes down. Something behind him moves. He is up again, and faster.", "布鲁图斯倒下了。他身后有什么东西在动。他又站了起来，而且更快了。");
+	tr_add("Brutus falls a second time. Something small and metal skitters across the floor.", "布鲁图斯第二次倒下。一个金属的小东西在地板上爬开。");
+	tr_add("The machine that was wearing Brutus explodes. He is finally dead.", "披着布鲁图斯皮的那台机器炸开了。他终于死了。");
+	tr_add("The cloning machine is still running. Blow it up.", "克隆机器还在运转。炸掉它。");
+
+	// ---- 机器倒计时 ----
+	tr_add("The machine is more than half way down.", "机器已经关掉一半多了。");
+	tr_add("Thirty seconds of power left.", "还剩三十秒电力。");
+	tr_add("The cloning machine is off. Now destroy it before it can be restarted.", "克隆机器已关闭。趁它还没被重启，摧毁它。");
+
+	// ---- 控制面板 ----
+	tr_add("Type the validation code, or press escape to back away.", "输入验证密码，或按 Esc 退开。");
+	tr_add("Control panel", "控制面板");
+
+	// ---- 剧情无线电（原版 r1..r18）----
+	tr_add("Audient online. Global positioning active. Welcome to the mission, agent.", "奥迪恩特已上线，全球定位已启用。欢迎执行任务，特工。");
+	tr_add("This is control. You are inside Brutus's underground base. Move carefully down there.", "这里是总部。你已经在布鲁图斯的地下基地里，小心前进。");
+	tr_add("Good. The panel accepted the code. The machine is authorized to run now.", "很好，面板接受了密码。机器现在被授权运转了。");
+	tr_add("The guards have been set on high alert. Expect them to shoot first.", "守卫已经进入高度警戒，他们会先开枪。");
+	tr_add("The chest is what you need next. It carries the key to the vault.", "接下来你需要那个箱子，里面有金库的钥匙。");
+	tr_add("You have the key. Get to the vault and take the shutdown card out of it.", "你拿到钥匙了。去金库，把关机卡取出来。");
+	tr_add("That was the vault. Now get the card back to the control panel.", "金库搞定。现在把卡带回控制面板。");
+	tr_add("Card accepted. The machine is shutting down. Hold on, they know you are in there.", "卡片已接受，机器正在关机。撑住，他们知道你在这里。");
+	tr_add("The machine is off. Now destroy it before anyone can start it again.", "机器已关闭。趁没人重启它，把它炸掉。");
+	tr_add("Careful. The vault is surrounded by mine fields. Find the mine control center.", "小心，金库周围全是雷区。找到雷区控制中心。");
+	tr_add("Those mines are live. Blow up the control center to disable them.", "那些地雷是激活的。炸掉控制中心让它们失效。");
+	tr_add("The mine field is dead. Nothing in there can hurt you now.", "雷区已经失灵，里面再也没有东西能伤到你。");
+	tr_add("Brutus has taken over personally. He is coming for you.", "布鲁图斯亲自出手了，他冲你来了。");
+	tr_add("That is Brutus. He is fast, and he does not miss often. Keep moving.", "那就是布鲁图斯。他很快，而且很少打偏。别停下。");
+	tr_add("Brutus is down. Finish the machine and get out of here.", "布鲁图斯倒下了。解决机器，然后离开这里。");
+	tr_add("The machine is gone. Get back to your entry point.", "机器没了。回到你的进入点。");
+	tr_add("Almost there. The exit is to the north.", "就快到了，出口在北边。");
+	tr_add("Mission complete, agent. Brutus will not be cloning anyone else.", "任务完成，特工。布鲁图斯再也不能克隆任何人了。");
+
+	// ---- 开场白 / 说明 ----
+	tr_add("Treasure Hunt, rewritten for NVGT. Your mission is to stop James Brutus from finishing his cloning experiment. Arrow keys walk. Hold shift and an arrow key to look up to twenty feet with your Audient. Enter opens or closes a door, space uses your weapon, and H, I, T and S report health, inventory, bearings and status.", "寻宝行动，NVGT 重写版。你的任务是阻止詹姆斯·布鲁图斯完成克隆实验。方向键走路；按住 Shift 再按方向键，用奥迪恩特望远镜观察二十英尺内的情况；回车开关门，空格使用武器；H 报生命值，I 报物品，T 报方位，S 报完整状态。");
+	tr_add("Movement: arrow keys walk north, east, south and west. Hold shift with an arrow key to scan up to twenty feet in that direction. Enter opens or closes the door beside you. Shift enter locks or unlocks it if you have the master key. Space is your action button and fires the selected weapon. The number keys one to seven select weapons. B buys ammunition, A reports ammunition. R returns you to your starting point, T reports the bearing of the vault, panel and machine, L reports your coordinates, V tells you whether you have visited this spot, C reports guard alerts, H reports health, P reports points, S reports full status, Z repeats the difficulty, D reports depth while swimming. Control S saves and control L loads, F pauses, escape opens the menu.", "操作：方向键向北、东、南、西走。按住 Shift 加方向键，可在该方向扫描二十英尺。回车开关身边的门；有万能钥匙时，Shift 加回车可以上锁或解锁。空格是动作键，会使用当前武器。数字键一到七切换武器。B 购买弹药，A 报告弹药。R 回到出发点，T 报告金库、面板和机器的方位，L 报告坐标，V 告诉你是否来过这里，C 报告守卫警戒，H 报告生命值，P 报告分数，S 报告完整状态，Z 重报难度，D 在游泳时报告深度。Ctrl 加 S 存档，Ctrl 加 L 读档，F 暂停，Esc 打开菜单。");
+}

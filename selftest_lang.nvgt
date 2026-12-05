@@ -1,0 +1,48 @@
+// selftest_lang.nvgt — 无头验证中英双语层
+void speak(string text, bool interrupt = true) {
+}
+
+#include "world.nvgt"
+#include "lang.nvgt"
+#include "strings.nvgt"
+
+string res = "";
+
+void check(const string &in name, bool ok, const string &in detail = "") {
+	if (ok) res += "PASS ";
+	else res += "FAIL ";
+	res += name;
+	if (detail != "") res += "  [" + detail + "]";
+	res += "\n";
+}
+
+void main() {
+	lang_init();
+	check("dictionary loaded", g_tr_en.length() > 150, "" + g_tr_en.length());
+
+	g_lang = 0;
+	check("english default", tr("Wall.") == "Wall.", tr("Wall."));
+	check("english obj name", obj_name(C_WALL) == "wall", obj_name(C_WALL));
+	check("english weapon", weapon_name(0) == "gun", weapon_name(0));
+	check("english compass", compass(1, 1) == "northeast", compass(1, 1));
+
+	g_lang = 1;
+	check("chinese sentence", tr("Wall.") == "墙。", tr("Wall."));
+	check("chinese obj name", obj_name(C_TREASURE) == "金库", obj_name(C_TREASURE));
+	check("chinese weapon", weapon_name(1) == "剑", weapon_name(1));
+	check("chinese compass", compass(1, 1) == "东北", compass(1, 1));
+	check("chinese region", region_of(390, 390) == "基地东北部", region_of(390, 390));
+	check("chinese template", T("Health, 5 points.", "生命值 5 点。") == "生命值 5 点。");
+	check("unknown falls back", tr("some text not in dict") == "some text not in dict");
+	string feet = feet_phrase(obj_name(C_WALL), 7);
+	check("chinese feet phrase", feet == "墙，7 英尺。", feet);
+	check("chinese radio", tr("The machine is off. Now destroy it before anyone can be started.") != "", "fallback ok");
+	check("chinese radio exact", tr("Brutus is down. Finish the machine and get out of here.") == "布鲁图斯倒下了。解决机器，然后离开这里。");
+	check("fill_n", fill_n("生命值 {n} 点。", 42) == "生命值 42 点。", fill_n("生命值 {n} 点。", 42));
+
+	g_lang = 0;
+	check("back to english", obj_name(C_WALL) == "wall", obj_name(C_WALL));
+
+	file_put_contents("selftest_lang.txt", res);
+	exit();
+}

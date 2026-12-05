@@ -1,0 +1,1087 @@
+// main.nvgt — Treasure Hunt, NVGT rewrite
+// 原版：Treasure Hunt (C) 2002-2004 Munawar Bijani / BPCPrograms, GPL-3.0（VB.NET，反编译回填源码）
+// 本移植：地图由原版 InitGame/BuildWalls 直接跑出，格子编码与原版一致；
+//         全部朗读改为屏幕阅读器文本，音效与音乐仍用原版 wav。
+// 资源打包：Android 的 APK 里是 assets，桌面平台会解包到可执行文件旁边
+#pragma asset mapdata
+#pragma asset sounds
+
+#include "speech.nvgt"
+#include "sound_pool.nvgt"
+#include "world.nvgt"
+#include "lang.nvgt"
+#include "strings.nvgt"
+#include "audio.nvgt"
+#include "guards.nvgt"
+
+// ---- 关键坐标（与原版一致，见 /root/th-mapgen/points.txt）----
+const int MACHINE_X = 2;
+const int MACHINE_Y = 2;
+const int MINEC_X = 140;
+const int MINEC_Y = 70;
+const int VAULT_X = 200;
+const int VAULT_Y = 70;
+const int CHEST_X = 133;
+const int CHEST_Y = 20;
+const int PANEL_X = 399;
+const int PANEL_Y = 399;
+const int START_X = 3;
+const int START_Y = 103;
+const int FINAL_X = 10;
+const int FINAL_Y = 110;
+const int LOOK_RANGE = 20;
+string g_save_path = "treasure_hunt_save.dat";
+
+// ---- 状态 ----
+int g_difficulty = 1;
+int g_health = 500;
+int g_max_health = 500;
+int g_points = 0;
+int g_facing = DIR_N;
+int g_selected = 0;
+bool g_paused = false;
+bool g_quit = false;
+bool g_dead = false;
+bool g_won = false;
+bool g_brutus_dead = false;
+
+array<string> g_weapons;
+array<int> g_ammo;
+
+bool g_panel_done = false;
+bool g_has_key = false;
+bool g_has_card = false;
+bool g_has_masterkey = false;
+bool g_machine_off = false;
+bool g_machine_blown = false;
+bool g_machine_counting = false;
+bool g_mines_dead = false;
+bool g_teleported = false;
+int g_machine_seconds = 0;
+int g_alerts = 0;
+
+timer g_step_timer;
+timer g_second_timer;
+bool g_foot_toggle = false;
+bool g_reflector_on = false;
+bool g_in_water = false;
+int g_depth = 0;
+int g_brutus_stage = 0;
+timer g_breath_timer;
+timer g_reflector_timer;
+timer g_guard_timer;
+
+// ---- 小工具 ----
+
+bool shift_down() {
+	return key_down(KEY_LSHIFT) || key_down(KEY_RSHIFT);
+}
+
+bool ctrl_down() {
+	return key_down(KEY_LCTRL) || key_down(KEY_RCTRL);
+}
+
+int b2i(bool b) {
+	if (b) return 1;
+	return 0;
+}
+
+int player_depth() {
+	return g_depth;
+}
+
+// 存档要写在可写目录（Android 上 assets 只读）
+string g_prefs_dir = "";
+
+void init_paths() {
+	string prefs = get_preferences_path("boz700908", "TreasureHuntNVGT");
+	if (prefs != "") {
+		g_prefs_dir = prefs;
+		g_save_path = prefs + "treasure_hunt_save.dat";
+	}
+}
+
+void save_lang() {
+	if (g_prefs_dir == "") return;
+	file_put_contents(g_prefs_dir + "lang.txt", "" + g_lang);
+}
+
+void load_lang() {
+	if (g_prefs_dir == "") return;
+	string s = file_get_contents(g_prefs_dir + "lang.txt");
+	if (s != "") g_lang = parse_int(s);
+}
+
+void choose_language() {
+	array<string> items;
+	items.insert_last("English");
+	items.insert_last("中文");
+	int r = menu_choose(T("Language", "语言 / Language"), items);
+	if (r < 0) return;
+	g_lang = r;
+	save_lang();
+	say(T("English.", "中文。"), true);
+}
+
+void sync_pos() {
+	g_player_x = float(g_px);
+	g_player_y = float(g_py);
+}
+
+int distance_to(int x, int y) {
+	float dx = float(x - g_px);
+	float dy = float(y - g_py);
+	return int(sqrt(dx * dx + dy * dy) + 0.5);
+}
+
+void give_weapon(int slot, int ammo) {
+	if (slot < 0 || slot > 6) return;
+	g_weapons[slot] = weapon_name(slot);
+	g_ammo[slot] = ammo;
+}
+
+void new_game_state() {
+	g_px = START_X;
+	g_py = START_Y;
+	sync_pos();
+	g_facing = DIR_N;
+	g_health = 500;
+	g_max_health = 500;
+	g_points = 0;
+	g_selected = 0;
+	g_paused = false;
+	g_dead = false;
+	g_won = false;
+	g_brutus_dead = false;
+	g_panel_done = false;
+	g_has_key = false;
+	g_has_card = false;
+	g_has_masterkey = false;
+	g_machine_off = false;
+	g_machine_blown = false;
+	g_machine_counting = false;
+	g_mines_dead = false;
+	g_teleported = false;
+	g_alerts = 0;
+	g_machine_seconds = 0;
+	g_weapons.resize(7);
+	g_ammo.resize(7);
+	for (int i = 0; i < 7; i++) {
+		g_weapons[i] = "";
+		g_ammo[i] = 0;
+	}
+	give_weapon(0, 100);
+	give_weapon(1, 1);
+	give_weapon(2, 3);
+	g_reflector_on = false;
+	g_in_water = false;
+	g_depth = 0;
+	g_brutus_stage = 0;
+	guards_set_difficulty(g_difficulty);
+	guards_spawn(120);
+	g_guard_timer.restart();
+	g_step_timer.restart();
+	g_second_timer.restart();
+}
+
+// ---- 播报 ----
+
+void report_health() {
+	say(T("Health, " + g_health + " points.", "生命值 " + g_health + " 点。"));
+}
+
+void report_points() {
+	say(T("Points, " + g_points + ".", "分数 " + g_points + "。"));
+}
+
+void report_coords() {
+	say(T("You are at X " + g_px + ", Y " + g_py + ", in " + region_of(g_px, g_py) + ".",
+	      "你在 X " + g_px + "，Y " + g_py + "，位于" + region_of(g_px, g_py) + "。"));
+}
+
+string bearing_line(const string &in name, int tx, int ty) {
+	int d = distance_to(tx, ty);
+	string dir = compass(tx - g_px, ty - g_py);
+	return T(name + ", " + d + " feet " + dir + ".", name + "，" + d + " 英尺，偏" + dir + "。");
+}
+
+void report_bearings() {
+	say(bearing_line(obj_name(C_TREASURE), VAULT_X, VAULT_Y), true);
+	say_seq(bearing_line(obj_name(C_PANEL), PANEL_X, PANEL_Y));
+	say_seq(bearing_line(obj_name(C_KEY), CHEST_X, CHEST_Y));
+	say_seq(bearing_line(obj_name(C_MACHINE), MACHINE_X, MACHINE_Y));
+	if (!g_mines_dead)
+		say_seq(bearing_line(obj_name(C_MINECONTROL), MINEC_X, MINEC_Y));
+}
+
+void report_inventory() {
+	string s = "You have ";
+	int n = 0;
+	for (int i = 0; i < 7; i++) {
+		if (g_weapons[i] == "") continue;
+		if (n > 0) s += ", ";
+		s += g_weapons[i] + ", " + g_ammo[i] + " rounds";
+		n++;
+	}
+	if (n == 0) s += "no weapons";
+	s += ".";
+	if (g_has_masterkey) s += " You have the master key.";
+	if (g_has_key) s += " You have the vault key.";
+	if (g_has_card) s += " You have the shutdown card.";
+	say(s);
+}
+
+void report_ammo() {
+	if (g_weapons[g_selected] == "") {
+		say("You do not have that weapon.");
+		return;
+	}
+	say(T(g_weapons[g_selected] + ", " + g_ammo[g_selected] + " rounds remaining.",
+	      g_weapons[g_selected] + "，还剩 " + g_ammo[g_selected] + " 发。"));
+}
+
+string status_text() {
+	string s = "Health " + g_health + ". Points " + g_points + ". ";
+	s += "Weapon " + weapon_name(g_selected) + ", " + g_ammo[g_selected] + " rounds. ";
+	s += "Coordinates X " + g_px + ", Y " + g_py + ", " + region_of(g_px, g_py) + ". ";
+	if (g_panel_done) s += "The control panel is validated. ";
+	if (g_has_key) s += "You have the key. ";
+	if (g_has_card) s += "You have the shutdown card. ";
+	if (g_machine_off) s += "The machine is off. ";
+	if (g_machine_blown) s += "The machine is destroyed. ";
+	if (g_mines_dead) s += "The mine field is disabled. ";
+	return s;
+}
+
+string status_text_zh() {
+	string s = "生命值 " + g_health + "。分数 " + g_points + "。";
+	s += "武器 " + weapon_name(g_selected) + "，" + g_ammo[g_selected] + " 发。";
+	s += "坐标 X " + g_px + "，Y " + g_py + "，" + region_of(g_px, g_py) + "。";
+	if (g_panel_done) s += "控制面板已验证。";
+	if (g_has_key) s += "你有金库钥匙。";
+	if (g_has_card) s += "你有关机卡。";
+	if (g_machine_off) s += "机器已关闭。";
+	if (g_machine_blown) s += "机器已被摧毁。";
+	if (g_mines_dead) s += "雷区已失效。";
+	return s;
+}
+
+void report_status() {
+	say(T(status_text(), status_text_zh()));
+}
+
+void report_alerts() {
+	int n = guards_alert_count();
+	if (n == 0) say("No guards are on alert.");
+	else if (n == 1) say("One guard is on alert.");
+	else say(T(n + " guards are on alert.", n + " 名守卫处于警戒状态。"));
+}
+
+void radio(int n) {
+	string line = radio_line(n);
+	if (line != "") say(line, true);
+}
+
+// ---- 战斗回调（guards.nvgt 调用）----
+
+void player_hurt(int amount) {
+	if (g_dead || g_won) return;
+	if (g_reflector_on) {
+		sfx("sounds/shield.wav");
+		return;
+	}
+	g_health -= amount;
+	if (g_health <= 0) {
+		g_health = 0;
+		die("A guard's bullet finishes you off.");
+		return;
+	}
+	sfx("sounds/chargrunt.wav");
+}
+
+void guard_award_kill() {
+	g_points += 1 + guard_rand(10);
+}
+
+void guard_master_key_found() {
+	g_has_masterkey = true;
+	g_points += 25;
+	say("The guard was carrying the master key. You take it.", true);
+	radio(2);
+}
+
+// ---- 死亡 / 胜利 ----
+
+void die(const string &in reason) {
+	if (g_dead) return;
+	g_dead = true;
+	say(reason, true);
+	sfx("sounds/lost.wav");
+	music_stop();
+	wait(1200);
+	say("You have died. Press enter to return to the main menu.", true);
+	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_SPACE) && !key_pressed(KEY_ESCAPE)) wait(10);
+	g_quit = true;
+}
+
+void win_game() {
+	g_won = true;
+	say("The cloning machine is destroyed. You have completed your mission.", true);
+	radio(18);
+	sfx("sounds/won.mp3");
+	music_stop();
+	wait(1500);
+	g_quit = true;
+}
+
+// ---- 移动 ----
+
+
+void enter_cell(int x, int y) {
+	int c = cell(x, y);
+	if (c == C_LASER) {
+		set_cell(x, y, C_EMPTY);
+		give_weapon(3, 20);
+		sfx("sounds/obtain.wav");
+		say("You found a laser gun, twenty charges.", true);
+	} else if (c == C_REFLECTOR) {
+		set_cell(x, y, C_EMPTY);
+		give_weapon(5, 1);
+		sfx("sounds/obtain.wav");
+		say("You found a bullet reflector. Press 6 to use it.", true);
+	} else if (c == C_MISSILE) {
+		set_cell(x, y, C_EMPTY);
+		give_weapon(4, 5);
+		say("You found a remote controlled missile launcher, five missiles.", true);
+	} else if (c == C_RBOMB) {
+		set_cell(x, y, C_EMPTY);
+		g_ammo[2] += 3;
+		say("You found three bombs.", true);
+	} else if (c == C_MINE) {
+		if (!g_mines_dead) {
+			sfx("sounds/explode.wav");
+			die("You stepped on a mine.");
+		}
+	} else if (c == C_WATER) {
+		if (!g_in_water) {
+			g_in_water = true;
+			sfx("sounds/jumpinwater.wav");
+			say("You are in water. Up arrow rises, down arrow dives, space swims north, shift space swims south, left and right swim west and east. Press D for depth.", true);
+		}
+	} else if (c == C_KEY) {
+		open_chest(x, y);
+	} else if (c == C_TREASURE) {
+		open_vault(x, y);
+	} else if (c == C_PANEL) {
+		say("You are standing at the control panel. Press P to use it.", true);
+	} else if (c == C_MACHINE) {
+		if (g_machine_off && !g_machine_blown)
+			say("The cloning machine is here and it is powered down. Use a bomb on it.", true);
+		else if (!g_machine_off)
+			say("The cloning machine is running. Do not get too close.", true);
+	} else if (c == C_MINECONTROL) {
+		say("This is the mine control center. Destroy it to disable the mine field.", true);
+	} else if (c == C_PASSAGE) {
+		sfx("sounds/passageopening.wav");
+		say("You feel air moving. There is a hidden passage here.", true);
+	} else if (c == C_CHALLENGER || c == C_CHALLKEY) {
+		say("A guard is here.", true);
+	} else if (c == C_BRUTUS) {
+		say("James Brutus is here.", true);
+	}
+}
+
+void try_move(int dir) {
+	g_facing = dir;
+	int dx, dy;
+	step_dir(dir, dx, dy);
+	int nx = g_px + dx;
+	int ny = g_py + dy;
+	if (!in_bounds(nx, ny)) {
+		sfx("sounds/wallcrash.wav");
+		say("The edge of the base.", true);
+		return;
+	}
+	int c = cell(nx, ny);
+	if (blocked_cell(c)) {
+		if (c == C_WALL) {
+			sfx("sounds/wallcrash.wav");
+			say("Wall.", true);
+		} else if (c == C_LOCKEDDOOR) {
+			sfx("sounds/doorlock.wav");
+			say("The door is locked.", true);
+		} else {
+			sfx("sounds/doorlock.wav");
+			say("The door is closed.", true);
+		}
+		return;
+	}
+	g_px = nx;
+	g_py = ny;
+	sync_pos();
+	if (g_in_water && cell(nx, ny) != C_WATER) {
+		g_in_water = false;
+		g_depth = 0;
+		say("You climb out of the water.", true);
+	}
+	g_foot_toggle = !g_foot_toggle;
+	if (!g_in_water) footstep(g_foot_toggle);
+	enter_cell(nx, ny);
+}
+
+// ---- 望远镜（原版 LookInDir）----
+
+void look(int dir) {
+	int dx, dy;
+	step_dir(dir, dx, dy);
+	int x = g_px;
+	int y = g_py;
+	for (int d = 1; d <= LOOK_RANGE; d++) {
+		x += dx;
+		y += dy;
+		if (!in_bounds(x, y)) {
+			say(feet_phrase(obj_name(C_WALL), d), true);
+			return;
+		}
+		int gi;
+		if (guards_at(x, y, gi)) {
+			string gn = T("guard", "守卫");
+			if (g_gtype[gi] == GTYPE_KEY) gn = T("guard with a key", "带钥匙的守卫");
+			say(feet_phrase(gn, d), true);
+			return;
+		}
+		int c = cell(x, y);
+		if (c == C_EMPTY) continue;
+		if (c == C_PASSAGE) {
+			say(feet_phrase(obj_name(C_PASSAGE), d), true);
+			return;
+		}
+		string s = obj_name(c);
+		int orig = orig_cell(x, y);
+		if (orig != c && orig != C_EMPTY && orig != C_PASSAGE && obj_name(orig) != "")
+			s += ", and " + obj_name(orig);
+		say(feet_phrase(s, d), true);
+		return;
+	}
+	say("Nothing within twenty feet.", true);
+}
+
+// ---- 门 ----
+
+int adjacent_door_dir() {
+	int dx, dy;
+	step_dir(g_facing, dx, dy);
+	if (is_door(cell(g_px + dx, g_py + dy))) return g_facing;
+	for (int d = 0; d < 4; d++) {
+		step_dir(d, dx, dy);
+		if (is_door(cell(g_px + dx, g_py + dy))) return d;
+	}
+	return -1;
+}
+
+void door_coords(int dir, int &out x, int &out y) {
+	int dx, dy;
+	step_dir(dir, dx, dy);
+	x = g_px + dx;
+	y = g_py + dy;
+}
+
+void toggle_door() {
+	int d = adjacent_door_dir();
+	if (d < 0) {
+		say("There is no door beside you.", true);
+		return;
+	}
+	int x, y;
+	door_coords(d, x, y);
+	int c = cell(x, y);
+	if (c == C_LOCKEDDOOR) {
+		sfx("sounds/doorlock.wav");
+		say("That door is locked. Hold shift and press enter to unlock it with the master key.", true);
+		return;
+	}
+	if (c == C_CLOSEDDOOR) {
+		set_cell(x, y, C_OPENDOOR);
+		sfx("sounds/opendoor.wav");
+		say("The door opens.", true);
+	} else if (c == C_OPENDOOR) {
+		set_cell(x, y, C_CLOSEDDOOR);
+		sfx("sounds/closedoor.wav");
+		say("The door closes.", true);
+	}
+}
+
+void lock_door() {
+	int d = adjacent_door_dir();
+	if (d < 0) {
+		say("There is no door beside you.", true);
+		return;
+	}
+	int x, y;
+	door_coords(d, x, y);
+	int c = cell(x, y);
+	if (!g_has_masterkey) {
+		sfx("sounds/denied.wav");
+		say("You do not have the master key.", true);
+		return;
+	}
+	if (c == C_LOCKEDDOOR) {
+		set_cell(x, y, C_CLOSEDDOOR);
+		sfx("sounds/doorunlock.wav");
+		say("The door is unlocked.", true);
+	} else if (c == C_CLOSEDDOOR || c == C_OPENDOOR) {
+		set_cell(x, y, C_LOCKEDDOOR);
+		sfx("sounds/doorlock.wav");
+		say("The door is locked.", true);
+	}
+}
+
+// ---- 任务物件 ----
+
+void open_chest(int x, int y) {
+	if (g_has_key) {
+		say("The chest is empty.", true);
+		return;
+	}
+	if (!g_panel_done) {
+		sfx("sounds/denied.wav");
+		say("The chest is sealed. The control panel must validate you first.", true);
+		return;
+	}
+	set_cell(x, y, C_EMPTY);
+	g_has_key = true;
+	g_points += 50;
+	sfx("sounds/obtain.wav");
+	say("You open the chest and take the key to the vault.", true);
+	radio(6);
+}
+
+void open_vault(int x, int y) {
+	if (g_has_card) {
+		say("The vault is empty.", true);
+		return;
+	}
+	if (!g_has_key) {
+		sfx("sounds/denied.wav");
+		say("The vault is locked. You need the key from the chest.", true);
+		return;
+	}
+	set_cell(x, y, C_EMPTY);
+	g_has_card = true;
+	g_points += 100;
+	sfx("sounds/openvault.wav");
+	say("You unlock the vault and take the shutdown card.", true);
+	radio(7);
+	radio(8);
+}
+
+void use_panel() {
+	if (cell(g_px, g_py) != C_PANEL) {
+		say("You are not standing at the control panel.", true);
+		return;
+	}
+	if (g_has_card && !g_teleported) {
+		g_teleported = true;
+		g_machine_counting = true;
+		g_machine_seconds = 180;
+		sfx("sounds/panel.wav");
+		say("You slide the card into the panel. The machine is powering down.", true);
+		radio(8);
+		wait(600);
+		sfx("sounds/teleport.wav");
+		g_px = FINAL_X;
+		g_py = FINAL_Y;
+		sync_pos();
+		say("Something pulls you through the floor. You are standing deep inside the base now.", true);
+		start_brutus_fight();
+		return;
+	}
+	if (g_panel_done) {
+		say("The panel is already validated. Insert the shutdown card when you have it.", true);
+		return;
+	}
+	string entry = input_box("Control panel", "Type the validation code, or press escape to back away.", "");
+	if (entry == "") {
+		say("You step away from the panel.", true);
+		return;
+	}
+	string low = entry.lower();
+	low = low.trim_whitespace();
+	if (low == "kill all! die!") {
+		g_panel_done = true;
+		g_points += 50;
+		sfx("sounds/panel.wav");
+		say("The panel accepts the code. You are validated.", true);
+		radio(3);
+		radio(4);
+	} else {
+		sfx("sounds/denied.wav");
+		say("Access denied.", true);
+	}
+}
+
+// ---- 武器 ----
+
+void select_weapon(int slot) {
+	if (slot < 0 || slot > 6) return;
+	if (g_weapons[slot] == "") {
+		say("You do not have that weapon.", true);
+		return;
+	}
+	g_selected = slot;
+	sfx("sounds/knob.wav");
+	say(T(weapon_name(slot) + ", " + g_ammo[slot] + " rounds.", weapon_name(slot) + "，" + g_ammo[slot] + " 发。"), true);
+}
+
+void spend_ammo(int slot) {
+	if (g_ammo[slot] > 0) g_ammo[slot]--;
+}
+
+
+void use_weapon() {
+	if (g_weapons[g_selected] == "") {
+		say("You have no weapon selected.", true);
+		return;
+	}
+	if (g_selected != 5 && g_ammo[g_selected] <= 0) {
+		sfx("sounds/empty.wav");
+		say("No ammunition left.", true);
+		return;
+	}
+	int gi;
+	if (g_selected == 0) {
+		sfx("sounds/gun.wav");
+		spend_ammo(0);
+		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(5));
+		else say("The shot hits nothing.", false);
+	} else if (g_selected == 1) {
+		sfx("sounds/swingsword.wav");
+		if (guards_at(g_px, g_py, gi)) {
+			if (guard_rand(2) == 0) {
+				guards_hurt_at(g_px, g_py, 5 + guard_rand(6));
+				say("The sword connects.", false);
+			} else say("The sword misses.", false);
+		} else say("You swing at nothing.", false);
+	} else if (g_selected == 2) {
+		sfx("sounds/launch.wav");
+		spend_ammo(2);
+		if (g_machine_off && !g_machine_blown && distance_to(MACHINE_X, MACHINE_Y) <= 3) {
+			blow_machine();
+			return;
+		}
+		if (!g_mines_dead && distance_to(MINEC_X, MINEC_Y) <= 3) {
+			destroy_mine_control();
+			return;
+		}
+		sfx("sounds/explode.wav");
+		guards_hurt_radius(g_px, g_py, 2, 60);
+		say("The bomb goes off.", false);
+	} else if (g_selected == 3) {
+		sfx("sounds/wcontrol.wav");
+		spend_ammo(3);
+		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(100));
+		else say("The laser burns a hole in the wall.", false);
+	} else if (g_selected == 4) {
+		sfx("sounds/launch.wav");
+		spend_ammo(4);
+		say("The missile is away.", true);
+	} else if (g_selected == 5) {
+		g_reflector_on = true;
+		g_reflector_timer.restart();
+		sfx("sounds/reflector.wav");
+		say("The bullet reflector is up. Thirty seconds of immunity.", true);
+	} else if (g_selected == 6) {
+		sfx("sounds/wcontrolhit.wav");
+		spend_ammo(6);
+	}
+}
+
+void blow_machine() {
+	g_machine_blown = true;
+	g_points += 500;
+	sfx("sounds/bigblast.wav");
+	say("The explosion tears the cloning machine apart.", true);
+	radio(15);
+	radio(16);
+	win_game();
+}
+
+void destroy_mine_control() {
+	g_mines_dead = true;
+	g_points += 200;
+	sfx("sounds/bigblast.wav");
+	say("The mine control center explodes. The mine field goes quiet.", true);
+	radio(12);
+	// 原版：雷区控制中心被毁后，整片雷区变成水域，玩家必须潜水穿过去
+	for (int y = 1; y <= MAP_H; y++)
+		for (int x = 1; x <= MAP_W; x++)
+			if (cell(x, y) == C_MINE) set_cell(x, y, C_WATER);
+	say("The mine field is gone. In its place is deep water. You will have to swim through it.", true);
+}
+
+// ---- 存档 ----
+
+string save_to_text() {
+	string s = "";
+	s += g_px + "|" + g_py + "|" + g_health + "|" + g_points + "|" + g_selected + "|";
+	s += "" + b2i(g_panel_done) + "|" + b2i(g_has_key) + "|" + b2i(g_has_card) + "|";
+	s += "" + b2i(g_machine_off) + "|" + b2i(g_machine_blown) + "|" + b2i(g_mines_dead) + "|";
+	s += "" + b2i(g_has_masterkey) + "\n";
+	for (int i = 0; i < 7; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
+	return s;
+}
+
+bool load_from_text(const string &in text) {
+	string[] lines = text.split("\n");
+	if (lines.length() < 2) return false;
+	string[] f = lines[0].split("|");
+	if (f.length() < 12) return false;
+	g_px = parse_int(f[0]);
+	g_py = parse_int(f[1]);
+	g_health = parse_int(f[2]);
+	g_points = parse_int(f[3]);
+	g_selected = parse_int(f[4]);
+	g_panel_done = parse_int(f[5]) == 1;
+	g_has_key = parse_int(f[6]) == 1;
+	g_has_card = parse_int(f[7]) == 1;
+	g_machine_off = parse_int(f[8]) == 1;
+	g_machine_blown = parse_int(f[9]) == 1;
+	g_mines_dead = parse_int(f[10]) == 1;
+	g_has_masterkey = parse_int(f[11]) == 1;
+	g_weapons.resize(7);
+	g_ammo.resize(7);
+	for (int i = 0; i < 7; i++) {
+		g_weapons[i] = "";
+		g_ammo[i] = 0;
+	}
+	for (int i = 1; i < 8 && i < int(lines.length()); i++) {
+		string[] w = lines[i].split("|");
+		if (w.length() < 2) continue;
+		g_weapons[i - 1] = w[0];
+		g_ammo[i - 1] = parse_int(w[1]);
+	}
+	sync_pos();
+	return true;
+}
+
+void save_game() {
+	file_put_contents(g_save_path, save_to_text());
+	sfx("sounds/click.wav");
+	say("Game saved.", true);
+}
+
+void load_game() {
+	if (!file_exists(g_save_path)) {
+		say("There is no saved game.", true);
+		return;
+	}
+	if (load_from_text(file_get_contents(g_save_path))) {
+		sfx("sounds/click.wav");
+		say("Game loaded. " + status_text(), true);
+	} else {
+		say("The save file is damaged.", true);
+	}
+}
+
+// ---- 菜单 ----
+
+int menu_choose(const string &in title, array<string> &in items) {
+	if (items.length() == 0) return -1;
+	int sel = 0;
+	say(title + ". " + items[0], true);
+	while (true) {
+		wait(10);
+		if (key_pressed(KEY_UP)) {
+			sel--;
+			if (sel < 0) sel = int(items.length()) - 1;
+			say(items[sel], true);
+		} else if (key_pressed(KEY_DOWN)) {
+			sel++;
+			if (sel >= int(items.length())) sel = 0;
+			say(items[sel], true);
+		} else if (key_pressed(KEY_RETURN) || key_pressed(KEY_SPACE)) {
+			return sel;
+		} else if (key_pressed(KEY_ESCAPE)) {
+			return -1;
+		}
+	}
+	return -1;
+}
+
+int choose_difficulty() {
+	array<string> items;
+	items.insert_last("Easy");
+	items.insert_last("Moderate");
+	items.insert_last("Challenging");
+	items.insert_last("Impossible");
+	int r = menu_choose("Choose a difficulty", items);
+	if (r < 0) return 1;
+	return r + 1;
+}
+
+void show_help() {
+	say(help_text(), true);
+	say("Press enter to go back.", true);
+	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) && !key_pressed(KEY_SPACE)) wait(10);
+}
+
+
+void in_game_menu() {
+	bool done = false;
+	while (!done) {
+		array<string> items;
+		items.insert_last("Return to game");
+		items.insert_last("Save game");
+		items.insert_last("Load game");
+		items.insert_last("Status");
+		items.insert_last("Instructions");
+		items.insert_last("Quit to main menu");
+		int r = menu_choose("Game menu", items);
+		if (r == 0) done = true;
+		else if (r == 1) save_game();
+		else if (r == 2) { load_game(); done = true; }
+		else if (r == 3) report_status();
+		else if (r == 4) show_help();
+		else if (r == 5) { g_quit = true; done = true; }
+		else done = true;
+	}
+}
+
+void main_menu() {
+	g_quit = false;
+	while (!g_quit) {
+		array<string> items;
+		items.insert_last("Start a new game");
+		items.insert_last("Load game");
+		items.insert_last("Instructions");
+		items.insert_last("Language");
+		items.insert_last("Quit");
+		int r = menu_choose("Treasure Hunt", items);
+		if (r == 0) {
+			g_difficulty = choose_difficulty();
+			new_game_state();
+			play_game();
+		} else if (r == 1) {
+			if (file_exists(g_save_path) && load_from_text(file_get_contents(g_save_path))) play_game();
+			else say("There is no saved game.", true);
+		} else if (r == 2) {
+			show_help();
+		} else if (r == 3) {
+			choose_language();
+		} else {
+			g_quit = true;
+		}
+	}
+}
+
+// ---- 输入 ----
+
+void handle_shift_keys() {
+	if (key_pressed(KEY_UP)) { look(DIR_N); return; }
+	if (key_pressed(KEY_DOWN)) { look(DIR_S); return; }
+	if (key_pressed(KEY_LEFT)) { look(DIR_W); return; }
+	if (key_pressed(KEY_RIGHT)) { look(DIR_E); return; }
+	if (key_pressed(KEY_RETURN)) { lock_door(); return; }
+	if (key_pressed(KEY_PAGEUP)) { music_volume(-4); say("Music volume down.", false); return; }
+	if (key_pressed(KEY_PAGEDOWN)) { music_volume(4); say("Music volume up.", false); return; }
+}
+
+void handle_ctrl_keys() {
+	if (key_pressed(KEY_S)) { save_game(); return; }
+	if (key_pressed(KEY_L)) { load_game(); return; }
+}
+
+void handle_discrete_keys() {
+	if (key_pressed(KEY_RETURN)) { toggle_door(); return; }
+	if (key_pressed(KEY_SPACE)) { use_weapon(); return; }
+	if (key_pressed(KEY_T)) { report_bearings(); return; }
+	if (key_pressed(KEY_L)) { report_coords(); return; }
+	if (key_pressed(KEY_I)) { report_inventory(); return; }
+	if (key_pressed(KEY_H)) { report_health(); return; }
+	if (key_pressed(KEY_P)) {
+		if (cell(g_px, g_py) == C_PANEL) use_panel();
+		else report_points();
+		return;
+	}
+	if (key_pressed(KEY_S)) { report_status(); return; }
+	if (key_pressed(KEY_A)) { report_ammo(); return; }
+	if (key_pressed(KEY_C)) { report_alerts(); return; }
+	if (key_pressed(KEY_V)) { say("Visited tracking is not implemented yet.", true); return; }
+	if (key_pressed(KEY_D)) {
+		if (g_in_water) say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true);
+		else say("You are not in water.", true);
+		return;
+	}
+	if (key_pressed(KEY_R)) {
+		g_px = START_X;
+		g_py = START_Y;
+		sync_pos();
+		sfx("sounds/teleport.wav");
+		say("You return to your starting point.", true);
+		return;
+	}
+	if (key_pressed(KEY_Z)) { say(T("Difficulty " + g_difficulty + ".", "难度 " + g_difficulty + "。"), true); return; }
+	if (key_pressed(KEY_F)) {
+		g_paused = !g_paused;
+		if (g_paused) say("Paused.", true);
+		else say("Resumed.", true);
+		return;
+	}
+	if (key_pressed(KEY_ESCAPE)) { in_game_menu(); return; }
+	uint base = KEY_1;
+	for (int i = 0; i < 7; i++) {
+		if (key_pressed(base + uint(i))) { select_weapon(i); return; }
+	}
+}
+
+void handle_movement() {
+	if (shift_down() || ctrl_down()) return;
+	if (!g_step_timer.has_elapsed(170)) return;
+	if (key_down(KEY_UP)) { try_move(DIR_N); g_step_timer.restart(); }
+	else if (key_down(KEY_DOWN)) { try_move(DIR_S); g_step_timer.restart(); }
+	else if (key_down(KEY_LEFT)) { try_move(DIR_W); g_step_timer.restart(); }
+	else if (key_down(KEY_RIGHT)) { try_move(DIR_E); g_step_timer.restart(); }
+}
+
+void tick_machine() {
+	if (!g_machine_counting) return;
+	if (!g_second_timer.has_elapsed(1000)) return;
+	g_second_timer.restart();
+	g_machine_seconds--;
+	if (g_machine_seconds == 60) say("The machine is more than half way down.", false);
+	if (g_machine_seconds == 30) say("Thirty seconds of power left.", false);
+	if (g_machine_seconds <= 0) {
+		g_machine_counting = false;
+		g_machine_off = true;
+		sfx("sounds/explodelast.wav");
+		say("The cloning machine is off. Now destroy it before it can be restarted.", true);
+		radio(9);
+	}
+}
+
+// ---- 最后一战：Brutus 三个阶段（原版 HasKilledBrutus / Brutus2 / Mouse）----
+
+void start_brutus_fight() {
+	if (g_brutus_stage != 0) return;
+	g_brutus_stage = 1;
+	guards_brutus_spawn(7000);   // 原版 0x1B58
+	radio(13);
+	radio(14);
+	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
+}
+
+void brutus_died() {
+	g_points += 500;
+	if (g_brutus_stage == 1) {
+		g_brutus_stage = 2;
+		say("Brutus goes down. Something behind him moves. He is up again, and faster.", true);
+		wait(900);
+		guards_brutus_spawn(7000);
+	} else if (g_brutus_stage == 2) {
+		g_brutus_stage = 3;
+		say("Brutus falls a second time. Something small and metal skitters across the floor.", true);
+		wait(900);
+		guards_brutus_spawn(7500);  // 原版 0x1D4C
+	} else if (g_brutus_stage == 3) {
+		g_brutus_stage = 4;
+		g_brutus_dead = true;
+		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
+		radio(15);
+		say("The cloning machine is still running. Blow it up.", true);
+	}
+}
+
+// 水里：深度与憋气（原版 DoIfInWater / swim）
+void tick_breath() {
+	if (!g_in_water) {
+		g_breath_timer.restart();
+		return;
+	}
+	if (!g_breath_timer.has_elapsed(1000)) return;
+	g_breath_timer.restart();
+	if (g_depth > 0) {
+		g_health -= 1 + g_depth / 6;
+		if (g_health <= 0) {
+			g_health = 0;
+			die("You run out of air and drown.");
+			return;
+		}
+		if (g_health <= 100) say("You are running out of air. Rise to the surface.", false);
+	} else if (g_health < g_max_health) {
+		g_health += 5;
+		if (g_health > g_max_health) g_health = g_max_health;
+	}
+}
+
+void handle_water_input() {
+	if (key_pressed(KEY_UP)) {
+		g_depth--;
+		if (g_depth < 0) g_depth = 0;
+		sfx("sounds/swim.wav");
+		say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true);
+		return;
+	}
+	if (key_pressed(KEY_DOWN)) {
+		g_depth++;
+		if (g_depth > 30) g_depth = 30;
+		sfx("sounds/swim.wav");
+		say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true);
+		return;
+	}
+	if (!g_step_timer.has_elapsed(320)) return;
+	if (key_down(KEY_LEFT)) { try_move(DIR_W); g_step_timer.restart(); }
+	else if (key_down(KEY_RIGHT)) { try_move(DIR_E); g_step_timer.restart(); }
+	else if (key_down(KEY_SPACE)) { try_move(DIR_N); g_step_timer.restart(); }
+	else if (shift_down() && key_down(KEY_SPACE)) { try_move(DIR_S); g_step_timer.restart(); }
+}
+
+// ---- 主循环 ----
+
+void play_game() {
+	g_quit = false;
+	g_dead = false;
+	music_play("sounds/background.wav", true);
+	say("Starting at X " + g_px + ", Y " + g_py + ", " + region_of(g_px, g_py) + ".", true);
+	g_step_timer.restart();
+	g_second_timer.restart();
+	while (!g_quit) {
+		wait(5);
+		if (g_dead) break;
+		if (shift_down()) handle_shift_keys();
+		else if (ctrl_down()) handle_ctrl_keys();
+		else {
+			handle_discrete_keys();
+			if (!g_paused) {
+				if (g_in_water) handle_water_input();
+				else handle_movement();
+			}
+		}
+		tick_machine();
+		if (g_guard_timer.has_elapsed(120)) {
+			g_guard_timer.restart();
+			guards_tick();
+		}
+		tick_breath();
+		if (g_reflector_on && g_reflector_timer.has_elapsed(30000)) {
+			g_reflector_on = false;
+			say("The reflector shield is spent.", false);
+		}
+	}
+	if (g_dead || g_won) music_stop();
+}
+
+void main() {
+	show_window("Treasure Hunt");
+	init_paths();
+	lang_init();
+	load_lang();
+	try { audio_init(); } catch { }
+	if (!world_load("mapdata")) {
+		alert("Treasure Hunt", "mapdata could not be loaded. Put it next to the script.");
+		exit();
+	}
+	music_play("sounds/menus.wav", true);
+	say(intro_text(), true);
+	main_menu();
+	music_stop();
+}

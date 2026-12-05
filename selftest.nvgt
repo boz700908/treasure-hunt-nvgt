@@ -1,0 +1,89 @@
+// selftest.nvgt — 在无音频设备的环境（服务器/CI）里验证地图与逻辑函数
+// 只 include world.nvgt + strings.nvgt，并把 speak() 打成空桩，避免初始化音频引擎。
+void speak(string text, bool interrupt = true) {
+}
+
+#include "world.nvgt"
+#include "strings.nvgt"
+
+string res = "";
+
+void check(const string &in name, bool ok, const string &in detail = "") {
+	res += (ok ? "PASS " : "FAIL ") + name;
+	if (detail != "") res += "  [" + detail + "]";
+	res += "\n";
+}
+
+string look_text(int x, int y, int dir, int range) {
+	int dx, dy;
+	step_dir(dir, dx, dy);
+	string s = "";
+	for (int d = 1; d <= range; d++) {
+		x += dx;
+		y += dy;
+		if (!in_bounds(x, y)) return "wall, " + d + " feet";
+		int c = cell(x, y);
+		if (c == C_EMPTY) continue;
+		if (c == C_PASSAGE) return "hidden passage, " + d + " feet";
+		string n = obj_name(c);
+		if (n == "") continue;
+		return n + ", " + d + " feet";
+	}
+	return "nothing";
+}
+
+void main() {
+	bool ok = world_load("mapdata");
+	check("world_load", ok);
+	check("machine cell", cell(2, 2) == C_MACHINE, "" + cell(2, 2));
+	check("mine control cell", cell(140, 70) == C_MINECONTROL, "" + cell(140, 70));
+	check("vault cell", cell(200, 70) == C_TREASURE, "" + cell(200, 70));
+	check("chest cell", cell(133, 20) == C_KEY, "" + cell(133, 20));
+	check("panel cell", cell(399, 399) == C_PANEL, "" + cell(399, 399));
+	check("start cell is walkable", !blocked_cell(cell(3, 103)), "" + cell(3, 103));
+	int any_mine_x = -1;
+	int any_mine_y = -1;
+	for (int yy = 1; yy <= MAP_H && any_mine_x < 0; yy++)
+		for (int xx = 1; xx <= MAP_W && any_mine_x < 0; xx++)
+			if (cell(xx, yy) == C_MINE) { any_mine_x = xx; any_mine_y = yy; }
+	check("mine block exists", any_mine_x > 0, "" + any_mine_x + "," + any_mine_y);
+	check("wall at map edge", cell(1, 200) == C_WALL, "" + cell(1, 200));
+	check("out of bounds is wall", cell(0, 0) == C_WALL);
+	check("door counted as door", is_door(C_CLOSEDDOOR) && is_door(C_LOCKEDDOOR) && is_door(C_OPENDOOR));
+	check("open door walkable", !blocked_cell(C_OPENDOOR));
+	// 起点的四个方向扫描
+	res += "look north from start: " + look_text(3, 103, DIR_N, 20) + "\n";
+	res += "look south from start: " + look_text(3, 103, DIR_S, 20) + "\n";
+	res += "look east from start: " + look_text(3, 103, DIR_E, 20) + "\n";
+	res += "look west from start: " + look_text(3, 103, DIR_W, 20) + "\n";
+	// 名称表
+	check("obj name wall", obj_name(C_WALL) == "wall");
+	check("obj name vault", obj_name(C_TREASURE) == "vault");
+	check("obj name chest", obj_name(C_KEY) == "chest");
+	check("obj name panel", obj_name(C_PANEL) == "control panel");
+	check("obj name empty", obj_name(C_EMPTY) == "");
+	// 方位
+	check("compass NE", compass(5, 5) == "northeast", compass(5, 5));
+	check("compass S", compass(0, -5) == "south", compass(0, -5));
+	check("compass W", compass(-3, 0) == "west", compass(-3, 0));
+	check("region NE", region_of(390, 390) == "the northeast part of the base", region_of(390, 390));
+	check("region SW", region_of(10, 10) == "the southwest part of the base", region_of(10, 10));
+	// 门统计：地图里应该有一些门
+	int doors = 0;
+	int mines = 0;
+	int walls = 0;
+	for (int y = 1; y <= MAP_H; y++) {
+		for (int x = 1; x <= MAP_W; x++) {
+			int c = cell(x, y);
+			if (is_door(c)) doors++;
+			else if (c == C_MINE) mines++;
+			else if (c == C_WALL) walls++;
+		}
+	}
+	res += "counts: doors " + doors + ", mines " + mines + ", walls " + walls + "\n";
+	check("has doors", doors > 0);
+	check("has mines", mines > 1000);
+	check("has walls", walls > 1000);
+	file_put_contents("selftest.txt", res);
+	exit();
+}

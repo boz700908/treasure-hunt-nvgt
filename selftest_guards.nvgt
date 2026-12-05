@@ -1,0 +1,123 @@
+// selftest_guards.nvgt — 无音频环境下验证守卫 AI（打桩 speak/音效/玩家回调）
+void speak(string text, bool interrupt = true) {
+}
+void say(string text, bool interrupt = true) {
+}
+void say_seq(string text) {
+}
+void sfx(const string &in file, int volume = 0, int pitch = 100) {
+}
+void sfx_at(const string &in file, float sx, float sy, int volume = 0) {
+}
+
+int hits_taken = 0;
+void player_hurt(int amount) {
+	hits_taken += amount;
+}
+int kills = 0;
+void guard_award_kill() {
+	kills++;
+}
+bool master_key = false;
+void guard_master_key_found() {
+	master_key = true;
+}
+
+#include "world.nvgt"
+#include "guards.nvgt"
+
+string res = "";
+
+void check(const string &in name, bool ok, const string &in detail = "") {
+	if (ok) res += "PASS ";
+	else res += "FAIL ";
+	res += name;
+	if (detail != "") res += "  [" + detail + "]";
+	res += "\n";
+}
+
+void main() {
+	check("world_load", world_load("mapdata"));
+	guards_spawn(120);
+	check("spawn count", g_guard_count == 120, "" + g_guard_count);
+
+	int bad = 0;
+	for (int i = 0; i < g_guard_count; i++)
+		if (!guard_walkable(g_gx[i], g_gy[i])) bad++;
+	check("all guards on walkable cells", bad == 0, "" + bad);
+	check("key guard at 40,178", g_gx[4] == 40 && g_gy[4] == 178, "" + g_gx[4] + "," + g_gy[4]);
+	check("key guard type", g_gtype[4] == GTYPE_KEY);
+
+	// 巡逻：一个远处的守卫应该会移动
+	int far = -1;
+	for (int i = 1; i < g_guard_count; i++) {
+		if (guard_abs(g_gx[i] - g_px) > 60) { far = i; break; }
+	}
+	bool moved = false;
+	if (far >= 0) {
+		int ox = g_gx[far];
+		int oy = g_gy[far];
+		for (int t = 0; t < 60; t++) guards_tick();
+		moved = (g_gx[far] != ox || g_gy[far] != oy);
+	}
+	check("patrol moves", moved);
+
+	// 发现玩家：把 0 号守卫贴到玩家旁边，反复 tick 应进入战斗
+	g_gx[0] = g_px + 1;
+	g_gy[0] = g_py;
+	g_gstate[0] = GSTATE_IDLE;
+	g_guard_alert = 0;
+	int ticks_to_fight = -1;
+	for (int t = 0; t < 400; t++) {
+		guards_tick();
+		if (g_gstate[0] == GSTATE_FIGHT) { ticks_to_fight = t; break; }
+	}
+	check("guard engages player", ticks_to_fight >= 0, "" + ticks_to_fight);
+	check("alert counter raised", guards_alert_count() > 0, "" + guards_alert_count());
+
+	// 守卫开枪应扣血
+	hits_taken = 0;
+	for (int t = 0; t < 200; t++) guards_tick();
+	check("player takes damage in combat", hits_taken > 0, "" + hits_taken);
+
+	// 望远镜能看到守卫
+	g_gx[1] = g_px;
+	g_gy[1] = g_py + 5;
+	g_gstate[1] = GSTATE_IDLE;
+	int seen = guards_look(g_px, g_py, DIR_N, 20);
+	check("look finds guard", seen == 5, "" + seen);
+
+	// 打死守卫
+	kills = 0;
+	guards_hurt_at(g_gx[1], g_gy[1], 999);
+	check("guard dies", g_gstate[1] == GSTATE_DEAD);
+	check("kill counted", kills == 1, "" + kills);
+
+	// 带钥匙的守卫死亡 → 万能钥匙
+	check("master key not yet", !master_key);
+	guards_hurt_at(g_gx[4], g_gy[4], 999);
+	check("key guard drops master key", master_key);
+
+	// 手枪伤害 11..15 打死 50 血守卫：4 到 5 枪
+	g_gx[2] = g_px;
+	g_gy[2] = g_py;
+	g_gstate[2] = GSTATE_IDLE;
+	g_ghp[2] = 50;
+	int shots = 0;
+	while (g_gstate[2] != GSTATE_DEAD && shots < 20) {
+		guards_hurt_at(g_px, g_py, 11 + guard_rand(5));
+		shots++;
+	}
+	check("gun needs 4-5 shots", shots >= 4 && shots <= 5, "" + shots);
+
+	// 炸弹半径伤害
+	g_gx[3] = g_px + 2;
+	g_gy[3] = g_py;
+	g_gstate[3] = GSTATE_IDLE;
+	g_ghp[3] = 50;
+	guards_hurt_radius(g_px, g_py, 2, 60);
+	check("bomb radius kills", g_gstate[3] == GSTATE_DEAD);
+
+	file_put_contents("selftest_guards.txt", res);
+	exit();
+}

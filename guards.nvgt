@@ -1,0 +1,384 @@
+// guards.nvgt — 守卫 AI（移植自原版 chall.vb）
+//
+// 原版关键机制（照搬，数字取自源码）：
+//   * 每名守卫有“移动节拍 s”和“攻击节拍 t”（各 1..3），健康 50；
+//   * 发现玩家 = |dx| <= DetectRange 且 |dy| <= DetectRange（方形范围，不是距离）且玩家深度 < 10；
+//   * 发现后随机“红色警戒”（只是警告）或直接“抓住你了”→ 进入战斗、警戒数 +1，
+//     并可能召唤其他守卫瞬移到玩家身边（原版 GoFight）；
+//   * 战斗中每 t 拍开一枪：普通守卫 1..50 伤害，Brutus 1..150；有反射罩时免疫；
+//   * 守卫会追着玩家走（原版 MoveWhileFight：随机往玩家四邻挪一格）；
+//   * 第 5 号守卫带万能钥匙，杀掉他 → 得到万能钥匙（原版 HasMainKey）；
+//   * 玩家必须站在“同一格”才能用手上的枪/激光命中：枪 11..15，激光 11..110。
+//
+// 定位全部走 sound_pool 2D；另外保留原版“前/后危险提示音”：敌人在北边用高音，南边用低音。
+
+const int GUARD_MAX = 140;
+const int GSTATE_IDLE = 0;
+const int GSTATE_FIGHT = 1;
+const int GSTATE_DEAD = 2;
+
+const int GTYPE_NORMAL = 0;
+const int GTYPE_KEY = 1;
+const int GTYPE_BRUTUS = 2;
+
+array<int> g_gx;
+array<int> g_gy;
+array<int> g_ghp;
+array<int> g_gstate;
+array<int> g_gtype;
+array<int> g_gmove_ct;
+array<int> g_gshoot_ct;
+array<int> g_gmove_rate;
+array<int> g_gshoot_rate;
+array<int> g_gdirx;
+array<int> g_gdiry;
+array<int> g_gunseen;
+int g_guard_count = 0;
+int g_guard_alert = 0;
+int g_detect_range = 1;
+int g_guard_difficulty = 1;
+int g_guard_seed = 20251205;
+
+timer g_guard_beep_timer;
+
+// 自己的伪随机，避免依赖引擎 RNG，方便自检复现
+uint guard_rng_next() {
+	uint s = uint(g_guard_seed);
+	s = s * 1103515245 + 12345;
+	g_guard_seed = int(s & 0x7FFFFFFF);
+	return uint(g_guard_seed);
+}
+
+int guard_rand(int max) {
+	if (max <= 0) return 0;
+	return int(guard_rng_next() % uint(max));
+}
+
+int guard_abs(int v) {
+	if (v < 0) return -v;
+	return v;
+}
+
+void guards_set_difficulty(int d) {
+	g_guard_difficulty = d;
+	if (d <= 2) g_detect_range = d;
+	else g_detect_range = 2;
+}
+
+int guards_alert_count() {
+	return g_guard_alert;
+}
+
+bool guard_walkable(int x, int y) {
+	if (!in_bounds(x, y)) return false;
+	int c = cell(x, y);
+	if (c == C_WALL) return false;
+	if (c == C_MINE) return false;
+	if (c == C_WATER) return false;
+	if (c == C_CLOSEDDOOR) return false;
+	if (c == C_LOCKEDDOOR) return false;
+	return true;
+}
+
+void guards_reset() {
+	g_gx.resize(GUARD_MAX);
+	g_gy.resize(GUARD_MAX);
+	g_ghp.resize(GUARD_MAX);
+	g_gstate.resize(GUARD_MAX);
+	g_gtype.resize(GUARD_MAX);
+	g_gmove_ct.resize(GUARD_MAX);
+	g_gshoot_ct.resize(GUARD_MAX);
+	g_gmove_rate.resize(GUARD_MAX);
+	g_gshoot_rate.resize(GUARD_MAX);
+	g_gdirx.resize(GUARD_MAX);
+	g_gdiry.resize(GUARD_MAX);
+	g_gunseen.resize(GUARD_MAX);
+	for (int i = 0; i < GUARD_MAX; i++) {
+		g_gx[i] = 0;
+		g_gy[i] = 0;
+		g_ghp[i] = 0;
+		g_gstate[i] = GSTATE_DEAD;
+		g_gtype[i] = GTYPE_NORMAL;
+		g_gmove_ct[i] = 0;
+		g_gshoot_ct[i] = 0;
+		g_gmove_rate[i] = 1;
+		g_gshoot_rate[i] = 1;
+		g_gdirx[i] = 1;
+		g_gdiry[i] = 1;
+		g_gunseen[i] = 0;
+	}
+	g_guard_count = 0;
+	g_guard_alert = 0;
+	g_guard_seed = 20251205;
+}
+
+// 在离起点足够远的空地随机放 count 个守卫；索引 4（第 5 个）带万能钥匙
+void guards_spawn(int count) {
+	guards_reset();
+	if (count > GUARD_MAX) count = GUARD_MAX;
+	int placed = 0;
+	int tries = 0;
+	while (placed < count && tries < count * 400) {
+		tries++;
+		int x = 1 + guard_rand(MAP_W);
+		int y = 1 + guard_rand(MAP_H);
+		if (!guard_walkable(x, y)) continue;
+		if (guard_abs(x - g_px) < 25 && guard_abs(y - g_py) < 25) continue; // 别出生在玩家脸上
+		int t = GTYPE_NORMAL;
+		if (placed == 4) t = GTYPE_KEY;
+		g_gx[placed] = x;
+		g_gy[placed] = y;
+		g_ghp[placed] = 50;
+		g_gstate[placed] = GSTATE_IDLE;
+		g_gtype[placed] = t;
+		g_gmove_rate[placed] = 1 + guard_rand(3);
+		g_gshoot_rate[placed] = 1 + guard_rand(3);
+		if (guard_rand(2) == 0) g_gdirx[placed] = -1;
+		else g_gdirx[placed] = 1;
+		if (guard_rand(2) == 0) g_gdiry[placed] = -1;
+		else g_gdiry[placed] = 1;
+		placed++;
+	}
+	g_guard_count = placed;
+	// 原版把带钥匙的守卫钉在 40,178
+	if (g_guard_count > 4) {
+		g_gx[4] = 40;
+		g_gy[4] = 178;
+	}
+}
+
+bool guards_at(int x, int y, int &out idx) {
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		if (g_gx[i] == x && g_gy[i] == y) {
+			idx = i;
+			return true;
+		}
+	}
+	idx = -1;
+	return false;
+}
+
+// 望远镜用：返回该方向最近的守卫距离（0 表示没有）
+int guards_look(int x, int y, int dir, int range) {
+	int dx, dy;
+	step_dir(dir, dx, dy);
+	for (int d = 1; d <= range; d++) {
+		int cx = x + dx * d;
+		int cy = y + dy * d;
+		int idx;
+		if (guards_at(cx, cy, idx)) return d;
+	}
+	return 0;
+}
+
+int guards_alive() {
+	int n = 0;
+	for (int i = 0; i < g_guard_count; i++)
+		if (g_gstate[i] != GSTATE_DEAD) n++;
+	return n;
+}
+
+void guard_sound_at(const string &in file, int i, int volume) {
+	sfx_at(file, float(g_gx[i]), float(g_gy[i]), volume);
+}
+
+void guard_shoot(int i) {
+	guard_sound_at("sounds/challgun.wav", i, 0);
+	int dmg = 1 + guard_rand(50);
+	if (g_gtype[i] == GTYPE_BRUTUS) dmg = 1 + guard_rand(150);
+	player_hurt(dmg);
+}
+
+void guard_dies(int i) {
+	g_gstate[i] = GSTATE_DEAD;
+	g_ghp[i] = 0;
+	guard_sound_at("sounds/challdie.wav", i, 0);
+	if (g_guard_alert > 0) g_guard_alert--;
+	guard_award_kill();
+	if (g_gtype[i] == GTYPE_KEY) guard_master_key_found();
+	if (g_gtype[i] == GTYPE_BRUTUS) brutus_died();
+}
+
+// 生成 / 重置最后一战的 Brutus（复用 0 号槽位）
+void guards_brutus_spawn(int hp) {
+	guards_reset();
+	g_guard_count = 1;
+	g_gx[0] = g_px;
+	g_gy[0] = g_py;
+	g_ghp[0] = hp;
+	g_gstate[0] = GSTATE_FIGHT;
+	g_gtype[0] = GTYPE_BRUTUS;
+	g_gmove_rate[0] = 1;
+	g_gshoot_rate[0] = 1;
+	g_gmove_ct[0] = 0;
+	g_gshoot_ct[0] = 0;
+	g_guard_alert = 1;
+}
+
+void guard_hurt(int i, int dmg) {
+	if (g_gstate[i] == GSTATE_DEAD) return;
+	g_ghp[i] -= dmg;
+	if (g_ghp[i] <= 0) {
+		guard_dies(i);
+		return;
+	}
+	guard_sound_at("sounds/challgrunt.wav", i, 0);
+}
+
+void guards_hurt_at(int x, int y, int dmg) {
+	int idx;
+	if (guards_at(x, y, idx)) guard_hurt(idx, dmg);
+}
+
+void guards_hurt_radius(int x, int y, int radius, int dmg) {
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		if (guard_abs(g_gx[i] - x) <= radius && guard_abs(g_gy[i] - y) <= radius)
+			guard_hurt(i, dmg);
+	}
+}
+
+// 原版 GoFight：把最多 how_many 个守卫瞬移到玩家四邻（或玩家脚下）
+void guards_call_help(int how_many) {
+	int called = 0;
+	for (int i = 0; i < g_guard_count && called < how_many; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		if (g_gtype[i] == GTYPE_KEY) continue;
+		if (g_gstate[i] == GSTATE_FIGHT) continue;
+		int d = guard_rand(4);
+		int nx = g_px;
+		int ny = g_py;
+		if (d == 0) nx = g_px - 1;
+		else if (d == 1) nx = g_px + 1;
+		else if (d == 2) ny = g_py - 1;
+		else ny = g_py + 1;
+		if (!guard_walkable(nx, ny)) { nx = g_px; ny = g_py; }
+		g_gx[i] = nx;
+		g_gy[i] = ny;
+		g_gstate[i] = GSTATE_FIGHT;
+		g_guard_alert++;
+		called++;
+	}
+}
+
+void guard_spots_player(int i) {
+	// 原版：一半概率只响红色警戒，一半概率直接“抓住你了”
+	if (guard_rand(2) == 0) {
+		guard_sound_at("sounds/redalert.wav", i, 0);
+		return;
+	}
+	g_gstate[i] = GSTATE_FIGHT;
+	g_guard_alert++;
+	guard_sound_at("sounds/caught" + (1 + guard_rand(5)) + ".wav", i, 0);
+	int how_many = 2 * g_guard_difficulty;
+	if (g_guard_difficulty >= 3) how_many = 3 * g_guard_difficulty;
+	guards_call_help(how_many);
+}
+
+void guard_patrol(int i) {
+	// 原版 Move：沿 X/Y 轴来回走，撞到障碍就反向
+	int ox = g_gx[i];
+	int oy = g_gy[i];
+	if (guard_rand(2) == 0) {
+		int nx = g_gx[i] + g_gdirx[i];
+		if (guard_walkable(nx, g_gy[i])) g_gx[i] = nx;
+		else g_gdirx[i] = -g_gdirx[i];
+	} else {
+		int ny = g_gy[i] + g_gdiry[i];
+		if (guard_walkable(g_gx[i], ny)) g_gy[i] = ny;
+		else g_gdiry[i] = -g_gdiry[i];
+	}
+	if (g_gx[i] != ox || g_gy[i] != oy) {
+		// 只在附近才播脚步，避免满地图刷声
+		if (guard_abs(g_gx[i] - g_px) <= 20 && guard_abs(g_gy[i] - g_py) <= 20)
+			guard_sound_at("sounds/challstep.wav", i, 0);
+	}
+}
+
+void guard_chase(int i) {
+	// 原版 MoveWhileFight：随机往玩家四邻挪一格
+	int d = guard_rand(4);
+	int nx = g_gx[i];
+	int ny = g_gy[i];
+	if (d == 0) nx = g_px - 1;
+	else if (d == 1) nx = g_px + 1;
+	else if (d == 2) ny = g_py - 1;
+	else ny = g_py + 1;
+	if (guard_walkable(nx, ny)) {
+		g_gx[i] = nx;
+		g_gy[i] = ny;
+	}
+}
+
+void guard_bomb(int i) {
+	guard_sound_at("sounds/launch.wav", i, 0);
+	sfx("sounds/explode.wav");
+	player_hurt(30 + guard_rand(20));
+}
+
+// 每 120ms 调一次
+void guards_tick() {
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		int dx = guard_abs(g_gx[i] - g_px);
+		int dy = guard_abs(g_gy[i] - g_py);
+		// 原版 ScanForChar：玩家潜到 10 英尺以下守卫就看不见
+		bool aware = dx <= g_detect_range && dy <= g_detect_range && player_depth() < 10;
+
+		if (aware && g_gstate[i] == GSTATE_IDLE) {
+			guard_spots_player(i);
+			continue;
+		}
+		if (g_gstate[i] == GSTATE_FIGHT) {
+			g_gshoot_ct[i]++;
+			// 每 tick 120ms，乘 4 让射速落在 0.5~1.5 秒一枪（原版是逐帧计数，这里按手感换算）
+			if (g_gshoot_ct[i] >= g_gshoot_rate[i] * 4) {
+				g_gshoot_ct[i] = 0;
+				if (guard_rand(8) == 0) guard_bomb(i);
+				else guard_shoot(i);
+			}
+			g_gmove_ct[i]++;
+			if (g_gmove_ct[i] >= g_gmove_rate[i]) {
+				g_gmove_ct[i] = 0;
+				guard_chase(i);
+			}
+			// 追丢了就冷静下来（原版 run >= 3*难度）
+			if (!aware) {
+				g_gunseen[i]++;
+				if (g_gunseen[i] > 20 + 10 * g_guard_difficulty) {
+					g_gunseen[i] = 0;
+					g_gstate[i] = GSTATE_IDLE;
+					if (g_guard_alert > 0) g_guard_alert--;
+				}
+			} else {
+				g_gunseen[i] = 0;
+			}
+			continue;
+		}
+		// 巡逻
+		g_gmove_ct[i]++;
+		if (g_gmove_ct[i] >= g_gmove_rate[i]) {
+			g_gmove_ct[i] = 0;
+			guard_patrol(i);
+		}
+	}
+	guard_beeps();
+}
+
+// 前/后危险提示音：最近的战斗守卫在北边用高音，南边用低音（原版 SetSoundPosition 的思路）
+void guard_beeps() {
+	if (!g_guard_beep_timer.has_elapsed(900)) return;
+	g_guard_beep_timer.restart();
+	int best = -1;
+	int bestd = 9999;
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] != GSTATE_FIGHT) continue;
+		int d = guard_abs(g_gx[i] - g_px) + guard_abs(g_gy[i] - g_py);
+		if (d < bestd) { bestd = d; best = i; }
+	}
+	if (best < 0 || bestd > 25) return;
+	if (g_gy[best] > g_py) guard_sound_at("sounds/beep.wav", best, 0);
+	else if (g_gy[best] < g_py) guard_sound_at("sounds/fbeep.wav", best, 0);
+	else guard_sound_at("sounds/lastbeep.wav", best, 0);
+}

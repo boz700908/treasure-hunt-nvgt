@@ -1,0 +1,16 @@
+#!/bin/sh
+# NVGT 0.90.0-dev 的 aapt2 link 参数里有一个空参数，新版 aapt2 会把它当成打不开的输入文件。
+# 这个包装脚本过滤掉空参数，再调用真正的 aapt2。
+set -e
+new=""
+for a in "$@"; do
+  [ -n "$a" ] || continue
+  new="$new
+$a"
+done
+OLDIFS=$IFS
+IFS='
+'
+set -- $new
+IFS=$OLDIFS
+exec /root/Android/Sdk/build-tools/37.0.0/aapt2 "$@"

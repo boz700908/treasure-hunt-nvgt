@@ -1,0 +1,152 @@
+// world.nvgt — Treasure Hunt NVGT port: 地图与格子世界
+// 格子编码沿用原版 Treasure-Hunt（VB.NET, munawarb）的取值：
+//   IStuff = 5，各类物件 = IStuff + 偏移，见下面常量。
+// 地图数据 map.txt 由 /root/th-mapgen/gen.py 从原版 VB 源码的 InitGame/BuildWalls 直接跑出来，
+// 所以房间、走廊、门、雷区的位置与原版完全一致。
+
+const int MAP_W = 400;
+const int MAP_H = 400;
+
+const int C_EMPTY        = 0;
+const int C_TREASURE     = 6;   // 金库（原 nvault）
+const int C_WALL         = 7;
+const int C_KEY          = 8;   // 装钥匙的箱子（原 nchest）
+const int C_PANEL        = 9;   // 控制面板
+const int C_CHALLENGER   = 10;  // 普通守卫
+const int C_RBOMB        = 11;
+const int C_WATER        = 12;
+const int C_LASER        = 13;
+const int C_MISSILE      = 14;
+const int C_RMISSILE     = 15;
+const int C_GLMISSILE    = 16;
+const int C_MINE         = 17;
+const int C_MINECONTROL  = 18;  // 雷区控制中心
+const int C_MINEGUARD    = 19;  // 雷区守卫
+const int C_REFLECTOR    = 20;
+const int C_MACHINE      = 21;  // 克隆机器
+const int C_MOUSE        = 22;
+const int C_PASSAGE      = 23;  // 暗道标记（不起阻挡作用，只发风声）
+const int C_CLOSEDDOOR   = 24;
+const int C_OPENDOOR     = 25;
+const int C_LOCKEDDOOR   = 26;
+const int C_CHALLKEY     = 27;  // 带钥匙的守卫
+const int C_BRUTUS       = 28;
+const int C_CONTROLER    = 29;
+
+// 方向：0 北 1 东 2 南 3 西
+const int DIR_N = 0;
+const int DIR_E = 1;
+const int DIR_S = 2;
+const int DIR_W = 3;
+
+// 玩家位置（main.nvgt 里维护；audio.nvgt 用它做听者坐标）
+int g_px = 3;
+int g_py = 103;
+float g_player_x = 3;
+float g_player_y = 103;
+
+array<int> g_grid;    // 当前世界状态
+array<int> g_bgrid;   // 原版地图快照（用于“这里原来是什么”的提示）
+bool g_loaded = false;
+
+int code_of_char(int ch) {
+	switch (ch) {
+		case 46: return C_EMPTY;        // .
+		case 35: return C_WALL;         // #
+		case 126: return C_WATER;       // ~
+		case 42: return C_MINE;         // *
+		case 103: return C_MINEGUARD;   // g
+		case 67: return C_MINECONTROL;  // C
+		case 77: return C_MACHINE;      // M
+		case 36: return C_TREASURE;     // $
+		case 107: return C_KEY;         // k
+		case 80: return C_PANEL;        // P
+		case 68: return C_CLOSEDDOOR;   // D
+		case 79: return C_OPENDOOR;     // O
+		case 76: return C_LOCKEDDOOR;   // L
+		case 112: return C_PASSAGE;     // p
+		case 108: return C_LASER;       // l
+		case 109: return C_MISSILE;     // m
+		case 114: return C_RMISSILE;    // r
+		case 82: return C_REFLECTOR;    // R
+		case 98: return C_RBOMB;        // b
+		case 117: return C_MOUSE;       // u
+		case 75: return C_CHALLKEY;     // K
+		case 66: return C_BRUTUS;       // B
+		case 99: return C_CHALLENGER;   // c
+	}
+	return C_EMPTY;
+}
+
+bool world_load(const string &in path) {
+	string data = file_get_contents(path);
+	if (data.length() == 0) return false;
+	string[] lines = data.split("\n");
+	g_grid.resize((MAP_H + 2) * MAP_W);
+	g_bgrid.resize((MAP_H + 2) * MAP_W);
+	for (uint i = 0; i < g_grid.length(); i++) {
+		g_grid[i] = C_EMPTY;
+		g_bgrid[i] = C_EMPTY;
+	}
+	int y = 1;
+	for (uint li = 0; li < lines.length() && y <= MAP_H; li++) {
+		string ln = lines[li];
+		if (ln.length() < 10) continue;   // 末尾空行
+		for (int x = 1; x <= MAP_W && x <= int(ln.length()); x++) {
+			int c = code_of_char(character_to_ascii(ln[x - 1]));
+			g_grid[y * MAP_W + x] = c;
+			g_bgrid[y * MAP_W + x] = c;
+		}
+		y++;
+	}
+	g_loaded = (y > 10);
+	return g_loaded;
+}
+
+bool in_bounds(int x, int y) {
+	return x >= 1 && x <= MAP_W && y >= 1 && y <= MAP_H;
+}
+
+int cell(int x, int y) {
+	if (!in_bounds(x, y)) return C_WALL;
+	return g_grid[y * MAP_W + x];
+}
+
+int orig_cell(int x, int y) {
+	if (!in_bounds(x, y)) return C_WALL;
+	return g_bgrid[y * MAP_W + x];
+}
+
+void set_cell(int x, int y, int v) {
+	if (!in_bounds(x, y)) return;
+	g_grid[y * MAP_W + x] = v;
+}
+
+// 走路时是否被挡
+bool blocked_cell(int c) {
+	return c == C_WALL || c == C_CLOSEDDOOR || c == C_LOCKEDDOOR;
+}
+
+bool is_door(int c) {
+	return c == C_CLOSEDDOOR || c == C_OPENDOOR || c == C_LOCKEDDOOR;
+}
+
+string dir_name(int d) {
+	switch (d) {
+		case DIR_N: return "north";
+		case DIR_E: return "east";
+		case DIR_S: return "south";
+		case DIR_W: return "west";
+	}
+	return "north";
+}
+
+void step_dir(int d, int &out x, int &out y) {
+	x = 0; y = 0;
+	switch (d) {
+		case DIR_N: y = 1; break;
+		case DIR_E: x = 1; break;
+		case DIR_S: y = -1; break;
+		case DIR_W: x = -1; break;
+	}
+}

@@ -1,0 +1,14 @@
+# 构建产物
+*.tar.gz
+*.apk
+*.apk.idsig
+*.exe
+*.dll
+# 自检输出
+selftest*.txt
+# 存档
+treasure_hunt_save.dat
+save*.dat
+# 签名文件（绝不要提交）
+*.keystore
+*.jks

@@ -1,0 +1,138 @@
+// strings.nvgt — Treasure Hunt NVGT port: 所有朗读文本
+//
+// 原版 Treasure Hunt 的每一句提示都是录音（sounds/narratives/*.wav、r1..r18.wav、nums/*.wav）。
+// 这次重写把它们全部换成文本，通过屏幕阅读器朗读：speak() 优先走当前屏幕阅读器，
+// 没有屏幕阅读器时退回 TTS。音效与背景音乐仍然使用原游戏的 wav。
+//
+// 注意：speech.nvgt 由 main.nvgt 统一在最前面 include。
+
+void say(string text, bool interrupt = true) {
+	speak(tr(text), interrupt);
+}
+
+void say_seq(string text) {
+	speak(tr(text), false);
+}
+
+// “<名字>，N 英尺。”
+string feet_phrase(const string &in name, int d) {
+	string fmt = T("{a}, {n} feet.", "{a}，{n} 英尺。");
+	string res = fmt;
+	int at = res.find("{a}");
+	if (at >= 0) res = res.substr(0, at) + name + res.substr(at + 3);
+	at = res.find("{n}");
+	if (at >= 0) res = res.substr(0, at) + d + res.substr(at + 3);
+	return res;
+}
+
+// ---- 格子里是什么 ----------------------------------------------------
+
+string obj_name(int c) {
+	if (c == C_WALL) return T("wall", "墙");
+	if (c == C_WATER) return T("water", "水");
+	if (c == C_MINE) return T("mine", "地雷");
+	if (c == C_MINEGUARD) return T("guard on the mine field", "雷区守卫");
+	if (c == C_MINECONTROL) return T("mine control center", "雷区控制中心");
+	if (c == C_MACHINE) return T("cloning machine", "克隆机器");
+	if (c == C_TREASURE) return T("vault", "金库");
+	if (c == C_KEY) return T("chest", "箱子");
+	if (c == C_PANEL) return T("control panel", "控制面板");
+	if (c == C_CLOSEDDOOR) return T("closed door", "关着的门");
+	if (c == C_OPENDOOR) return T("open door", "开着的门");
+	if (c == C_LOCKEDDOOR) return T("locked door", "锁着的门");
+	if (c == C_PASSAGE) return T("hidden passage", "暗道");
+	if (c == C_LASER) return T("laser gun", "激光枪");
+	if (c == C_MISSILE) return T("missile", "导弹");
+	if (c == C_RMISSILE) return T("remote missile", "遥控导弹");
+	if (c == C_GLMISSILE) return T("guided missile", "制导导弹");
+	if (c == C_REFLECTOR) return T("bullet reflector", "子弹反射罩");
+	if (c == C_RBOMB) return T("bomb", "炸弹");
+	if (c == C_MOUSE) return T("mouse", "老鼠");
+	if (c == C_CHALLENGER) return T("guard", "守卫");
+	if (c == C_CHALLKEY) return T("guard with a key", "带钥匙的守卫");
+	if (c == C_BRUTUS) return T("James Brutus", "詹姆斯·布鲁图斯");
+	if (c == C_CONTROLER) return T("mind control unit", "心灵控制器");
+	return "";
+}
+
+// ---- 方位 / 位置 ----------------------------------------------------
+
+string compass(int dx, int dy) {
+	string ns = "";
+	string ew = "";
+	if (dy > 0) ns = T("north", "北");
+	if (dy < 0) ns = T("south", "南");
+	if (dx > 0) ew = T("east", "东");
+	if (dx < 0) ew = T("west", "西");
+	if (ns == "") return ew;
+	if (ew == "") return ns;
+	if (g_lang == 1) return ew + ns;   // 中文说东北、西南，东西在前
+	return ns + ew;
+}
+
+string region_of(int x, int y) {
+	bool north = y > MAP_H / 2;
+	bool east = x > MAP_W / 2;
+	if (north && east) return T("the northeast part of the base", "基地东北部");
+	if (north && !east) return T("the northwest part of the base", "基地西北部");
+	if (!north && east) return T("the southeast part of the base", "基地东南部");
+	return T("the southwest part of the base", "基地西南部");
+}
+
+// ---- 武器 -----------------------------------------------------------
+
+string weapon_name(int slot) {
+	if (slot == 0) return T("gun", "手枪");
+	if (slot == 1) return T("sword", "剑");
+	if (slot == 2) return T("bombs", "炸弹");
+	if (slot == 3) return T("laser gun", "激光枪");
+	if (slot == 4) return T("remote controlled missile launcher", "遥控导弹发射器");
+	if (slot == 5) return T("bullet reflector", "子弹反射罩");
+	if (slot == 6) return T("mental capacity breacher", "心灵突破器");
+	return "nothing";
+}
+
+// ---- 剧情 / 无线电（原版 r1..r18.wav）-------------------------------
+
+string radio_line(int index) {
+	if (index == 1) return "Audient online. Global positioning active. Welcome to the mission, agent.";
+	if (index == 2) return "This is control. You are inside Brutus's underground base. Move carefully down there.";
+	if (index == 3) return "Good. The panel accepted the code. The machine is authorized to run now.";
+	if (index == 4) return "The guards have been set on high alert. Expect them to shoot first.";
+	if (index == 5) return "The chest is what you need next. It carries the key to the vault.";
+	if (index == 6) return "You have the key. Get to the vault and take the shutdown card out of it.";
+	if (index == 7) return "That was the vault. Now get the card back to the control panel.";
+	if (index == 8) return "Card accepted. The machine is shutting down. Hold on, they know you are in there.";
+	if (index == 9) return "The machine is off. Now destroy it before anyone can start it again.";
+	if (index == 10) return "Careful. The vault is surrounded by mine fields. Find the mine control center.";
+	if (index == 11) return "Those mines are live. Blow up the control center to disable them.";
+	if (index == 12) return "The mine field is dead. Nothing in there can hurt you now.";
+	if (index == 13) return "Brutus has taken over personally. He is coming for you.";
+	if (index == 14) return "That is Brutus. He is fast, and he does not miss often. Keep moving.";
+	if (index == 15) return "Brutus is down. Finish the machine and get out of here.";
+	if (index == 16) return "The machine is gone. Get back to your entry point.";
+	if (index == 17) return "Almost there. The exit is to the north.";
+	if (index == 18) return "Mission complete, agent. Brutus will not be cloning anyone else.";
+	return "";
+}
+
+string intro_text() {
+	return "Treasure Hunt, rewritten for NVGT. " +
+	"Your mission is to stop James Brutus from finishing his cloning experiment. " +
+	"Arrow keys walk. Hold shift and an arrow key to look up to twenty feet with your Audient. " +
+	"Enter opens or closes a door, space uses your weapon, " +
+	"and H, I, T and S report health, inventory, bearings and status.";
+}
+
+string help_text() {
+	return "Movement: arrow keys walk north, east, south and west. " +
+	"Hold shift with an arrow key to scan up to twenty feet in that direction. " +
+	"Enter opens or closes the door beside you. Shift enter locks or unlocks it if you have the master key. " +
+	"Space is your action button and fires the selected weapon. " +
+	"The number keys one to seven select weapons. B buys ammunition, A reports ammunition. " +
+	"R returns you to your starting point, T reports the bearing of the vault, panel and machine, " +
+	"L reports your coordinates, V tells you whether you have visited this spot, " +
+	"C reports guard alerts, H reports health, P reports points, S reports full status, " +
+	"Z repeats the difficulty, D reports depth while swimming. " +
+	"Control S saves and control L loads, F pauses, escape opens the menu.";
+}
