@@ -100,7 +100,8 @@ SDL_VIDEODRIVER=dummy nvgt selftest_lang.nvgt     # 中英双语 17 项
 手机上不用键盘也能玩：单指滑动走路、快速滑动词扫描、单击用武器、双击开关门、长按上锁，
 双指左右滑换武器、双指点击开菜单、三指点击开信息面板；屏幕最下方 18% 是动作条（动作 / 扫描 / 门 / 更多），
 不记手势也能玩完整局——菜单、存档位（1/2/3）、语言、买弹药、密码盘、作弊码全在里面。
-面板密码与作弊码做成了**选项式**，安卓上不会弹系统键盘。详见 [`docs/gesture-design.md`](docs/gesture-design.md)。
+面板密码与作弊码做成了**选项式**，安卓上不会弹系统键盘。
+电脑上没有触屏也能用同一批面板：**F1 动作 / F2 信息 / F3 导航 / F4 武器 / F5 买弹药 / F6 设置**（面板同样支持方向键 + 回车）。详见 [`docs/gesture-design.md`](docs/gesture-design.md) 与 [`docs/touch-coverage.md`](docs/touch-coverage.md)。
 
 ## 其它细节
 

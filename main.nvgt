@@ -904,24 +904,34 @@ void in_game_menu() {
 	while (!done) {
 		array<string> items;
 		items.insert_last("Return to game");
+		items.insert_last("Actions");
+		items.insert_last("Information");
+		items.insert_last("Navigation");
+		items.insert_last("Weapons");
+		items.insert_last("Buy ammunition");
+		items.insert_last("Settings");
 		items.insert_last("Save game");
 		items.insert_last("Load game");
-		items.insert_last("Status");
 		items.insert_last("Instructions");
 		items.insert_last("Quit to main menu");
 		int r = menu_choose("Game menu", items);
 		if (r == 0) done = true;
-		else if (r == 1) {
+		else if (r == 1) action_panel();
+		else if (r == 2) info_panel();
+		else if (r == 3) nav_panel();
+		else if (r == 4) weapon_panel();
+		else if (r == 5) buy_panel();
+		else if (r == 6) settings_panel();
+		else if (r == 7) {
 			int slot = choose_save_slot();
 			if (slot > 0) { g_save_slot = slot; save_game(slot); }
 		}
-		else if (r == 2) {
+		else if (r == 8) {
 			int slot = choose_save_slot();
 			if (slot > 0) { g_save_slot = slot; load_game(slot); done = true; }
 		}
-		else if (r == 3) report_status();
-		else if (r == 4) show_help();
-		else if (r == 5) { g_quit = true; done = true; }
+		else if (r == 9) show_help();
+		else if (r == 10) { g_quit = true; done = true; }
 		else done = true;
 	}
 }
@@ -1024,6 +1034,12 @@ void handle_discrete_keys() {
 		else say("Resumed.", true);
 		return;
 	}
+	if (key_pressed(KEY_F1)) { action_panel(); return; }
+	if (key_pressed(KEY_F2)) { info_panel(); return; }
+	if (key_pressed(KEY_F3)) { nav_panel(); return; }
+	if (key_pressed(KEY_F4)) { weapon_panel(); return; }
+	if (key_pressed(KEY_F5)) { buy_panel(); return; }
+	if (key_pressed(KEY_F6)) { settings_panel(); return; }
 	if (key_pressed(KEY_ESCAPE)) { in_game_menu(); return; }
 	uint base = KEY_1;
 	for (int i = 0; i < 8; i++) {
@@ -1474,6 +1490,7 @@ void more_panel() {
 	array<string> items;
 	items.insert_last(T("Weapons", "武器"));
 	items.insert_last(T("Information", "信息"));
+	items.insert_last(T("Navigation", "导航"));
 	items.insert_last(T("Control panel", "使用控制面板"));
 	items.insert_last(T("Buy ammunition", "买弹药"));
 	items.insert_last(T("Save game", "保存游戏"));
@@ -1482,25 +1499,26 @@ void more_panel() {
 	items.insert_last(T("Settings", "设置"));
 	items.insert_last(T("Menu", "菜单"));
 	items.insert_last(T("Back", "返回"));
-	int r = touch_select(T("More", "更多"), items, 2, 9);
+	int r = touch_select(T("More", "更多"), items, 2, 10);
 	if (r == 0) weapon_panel();
 	else if (r == 1) info_panel();
-	else if (r == 2) use_panel();
-	else if (r == 3) buy_panel();
-	else if (r == 4) {
+	else if (r == 2) nav_panel();
+	else if (r == 3) use_panel();
+	else if (r == 4) buy_panel();
+	else if (r == 5) {
 		int slot = choose_save_slot();
 		if (slot > 0) { g_save_slot = slot; save_game(slot); }
-	} else if (r == 5) {
+	} else if (r == 6) {
 		int slot = choose_save_slot();
 		if (slot > 0) { g_save_slot = slot; load_game(slot); }
-	} else if (r == 6) {
+	} else if (r == 7) {
 		g_px = START_X;
 		g_py = START_Y;
 		sync_pos();
 		sfx("sounds/teleport.wav");
 		say("You return to your starting point.", true);
-	} else if (r == 7) settings_panel();
-	else if (r == 8) in_game_menu();
+	} else if (r == 8) settings_panel();
+	else if (r == 9) in_game_menu();
 }
 
 // 数字盘：网格式输入（电脑用方向键选、回车确定；手机上触摸探索 + 抬手）
@@ -1631,6 +1649,68 @@ void cheat_panel() {
 		else if (r == 2) do_cheat("unlimit my health now!");
 		else do_cheat("unlimit my bullets now!");
 	}
+}
+
+// 导航面板：和 T 键同一套播报（金库/面板/箱子/机器/雷区控制中心）
+void nav_panel() {
+	while (true) {
+		array<string> items;
+		array<int> kinds;
+		items.insert_last(T("All targets", "全部目标"));
+		kinds.insert_last(-1);
+		items.insert_last(obj_name(C_TREASURE) + ", " + distance_to(VAULT_X, VAULT_Y) + " " + T("feet", "英尺") + " " + compass(VAULT_X - g_px, VAULT_Y - g_py));
+		kinds.insert_last(0);
+		items.insert_last(obj_name(C_PANEL) + ", " + distance_to(PANEL_X, PANEL_Y) + " " + T("feet", "英尺") + " " + compass(PANEL_X - g_px, PANEL_Y - g_py));
+		kinds.insert_last(1);
+		items.insert_last(obj_name(C_KEY) + ", " + distance_to(CHEST_X, CHEST_Y) + " " + T("feet", "英尺") + " " + compass(CHEST_X - g_px, CHEST_Y - g_py));
+		kinds.insert_last(2);
+		items.insert_last(obj_name(C_MACHINE) + ", " + distance_to(MACHINE_X, MACHINE_Y) + " " + T("feet", "英尺") + " " + compass(MACHINE_X - g_px, MACHINE_Y - g_py));
+		kinds.insert_last(3);
+		if (!g_mines_dead) {
+			items.insert_last(obj_name(C_MINECONTROL) + ", " + distance_to(MINEC_X, MINEC_Y) + " " + T("feet", "英尺") + " " + compass(MINEC_X - g_px, MINEC_Y - g_py));
+			kinds.insert_last(4);
+		}
+		items.insert_last(T("Back", "返回"));
+		kinds.insert_last(-2);
+		int r = touch_select(T("Navigation", "导航"), items, 1, int(items.length()) - 1);
+		if (r < 0) return;
+		int kind = kinds[r];
+		if (kind == -1) report_bearings();
+		else if (kind == 0) say(bearing_line(obj_name(C_TREASURE), VAULT_X, VAULT_Y), true);
+		else if (kind == 1) say(bearing_line(obj_name(C_PANEL), PANEL_X, PANEL_Y), true);
+		else if (kind == 2) say(bearing_line(obj_name(C_KEY), CHEST_X, CHEST_Y), true);
+		else if (kind == 3) say(bearing_line(obj_name(C_MACHINE), MACHINE_X, MACHINE_Y), true);
+		else if (kind == 4) say(bearing_line(obj_name(C_MINECONTROL), MINEC_X, MINEC_Y), true);
+	}
+}
+
+// 动作面板：动作条那四格，电脑上也能开
+void action_panel() {
+	array<string> items;
+	items.insert_last(T("Action", "动作"));
+	items.insert_last(T("Scan", "扫描"));
+	items.insert_last(T("Door", "门"));
+	items.insert_last(T("Lock or unlock", "上锁或解锁"));
+	items.insert_last(T("Buy ammunition", "买弹药"));
+	items.insert_last(T("Navigation", "导航"));
+	items.insert_last(T("Information", "信息"));
+	items.insert_last(T("Weapons", "武器"));
+	items.insert_last(T("Settings", "设置"));
+	items.insert_last(T("Save game", "保存游戏"));
+	items.insert_last(T("Load game", "读取存档"));
+	items.insert_last(T("Back", "返回"));
+	int r = touch_select(T("Actions", "动作面板"), items, 3, 11);
+	if (r == 0) use_weapon();
+	else if (r == 1) scan_panel();
+	else if (r == 2) toggle_door();
+	else if (r == 3) lock_door();
+	else if (r == 4) buy_panel();
+	else if (r == 5) nav_panel();
+	else if (r == 6) info_panel();
+	else if (r == 7) weapon_panel();
+	else if (r == 8) settings_panel();
+	else if (r == 9) { int s = choose_save_slot(); if (s > 0) { g_save_slot = s; save_game(s); } }
+	else if (r == 10) { int s = choose_save_slot(); if (s > 0) { g_save_slot = s; load_game(s); } }
 }
 
 void settings_panel() {

@@ -238,4 +238,57 @@ void lang_init() {
 	// ---- 开场白 / 说明 ----
 	tr_add("Treasure Hunt, rewritten for NVGT. Your mission is to stop James Brutus from finishing his cloning experiment. Arrow keys walk. Hold shift and an arrow key to look up to twenty feet with your Audient. Enter opens or closes a door, space uses your weapon, and H, I, T and S report health, inventory, bearings and status.", "寻宝行动，NVGT 重写版。你的任务是阻止詹姆斯·布鲁图斯完成克隆实验。方向键走路；按住 Shift 再按方向键，用奥迪恩特望远镜观察二十英尺内的情况；回车开关门，空格使用武器；H 报生命值，I 报物品，T 报方位，S 报完整状态。");
 	tr_add("Movement: arrow keys walk north, east, south and west. Hold shift with an arrow key to scan up to twenty feet in that direction. Enter opens or closes the door beside you. Shift enter locks or unlocks it if you have the master key. Space is your action button and fires the selected weapon. The number keys one to seven select weapons. B buys ammunition, A reports ammunition. R returns you to your starting point, T reports the bearing of the vault, panel and machine, L reports your coordinates, V tells you whether you have visited this spot, C reports guard alerts, H reports health, P reports points, S reports full status, Z repeats the difficulty, D reports depth while swimming. Control S saves and control L loads, F pauses, escape opens the menu.", "操作：方向键向北、东、南、西走。按住 Shift 加方向键，可在该方向扫描二十英尺。回车开关身边的门；有万能钥匙时，Shift 加回车可以上锁或解锁。空格是动作键，会使用当前武器。数字键一到七切换武器。B 购买弹药，A 报告弹药。R 回到出发点，T 报告金库、面板和机器的方位，L 报告坐标，V 告诉你是否来过这里，C 报告守卫警戒，H 报告生命值，P 报告分数，S 报告完整状态，Z 重报难度，D 在游泳时报告深度。Ctrl 加 S 存档，Ctrl 加 L 读档，F 暂停，Esc 打开菜单。");
+
+	// ---- 面板 / 菜单条目（英文原文 + 中文）----
+	tr_add("Actions", "动作面板");
+	tr_add("Action", "动作");
+	tr_add("Information", "信息");
+	tr_add("Navigation", "导航");
+	tr_add("All targets", "全部目标");
+	tr_add("Weapons", "武器");
+	tr_add("Buy ammunition", "买弹药");
+	tr_add("Buy ammunition, five points a round", "买弹药，每发五分");
+	tr_add("Settings", "设置");
+	tr_add("Scan", "扫描");
+	tr_add("Scan direction", "扫描方向");
+	tr_add("Door", "门");
+	tr_add("Lock or unlock", "上锁或解锁");
+	tr_add("More", "更多");
+	tr_add("Menu", "菜单");
+	tr_add("Back", "返回");
+	tr_add("Restart", "重来");
+	tr_add("Backspace", "退格");
+	tr_add("Confirm", "确认");
+	tr_add("Cancel", "取消");
+	tr_add("Slot 1", "存档位 1");
+	tr_add("Slot 2", "存档位 2");
+	tr_add("Slot 3", "存档位 3");
+	tr_add("Choose a save slot", "选择存档位");
+	tr_add("Health", "生命值");
+	tr_add("Full status", "完整状态");
+	tr_add("Coordinates", "坐标");
+	tr_add("Bearings", "方位");
+	tr_add("Inventory", "物品");
+	tr_add("Ammunition", "弹药");
+	tr_add("Guards on alert", "警戒守卫");
+	tr_add("Visited here", "是否来过");
+	tr_add("Difficulty", "难度");
+	tr_add("Depth", "深度");
+	tr_add("Points", "分数");
+	tr_add("North", "北");
+	tr_add("East", "东");
+	tr_add("South", "南");
+	tr_add("West", "西");
+	tr_add("Music volume up", "音乐音量加");
+	tr_add("Music volume down", "音乐音量减");
+	tr_add("Mute music", "音乐静音");
+	tr_add("Music full volume", "音乐满音量");
+	tr_add("Language", "语言");
+	tr_add("Pause or resume", "暂停或继续");
+	tr_add("Speech rate", "朗读语速");
+	tr_add("Control panel", "使用控制面板");
+	tr_add("Enter the validation code", "输入验证密码");
+	tr_add("Cheats", "作弊码");
+	tr_add("Enter the code", "输入密码");
+	tr_add("Buy ammunition, five points a round.", "买弹药，每发五分。");
 }
