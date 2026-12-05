@@ -1203,8 +1203,9 @@ void handle_discrete_keys() {
 		return;
 	}
 	if (key_pressed(KEY_R)) {
-		g_px = START_X;
-		g_py = START_Y;
+		// 原版 ReturnToStartingPoint：固定回到 (2,103)
+		g_px = 2;
+		g_py = 103;
 		sync_pos();
 		sfx("sounds/teleport.wav");
 		say("You return to your starting point.", true);
@@ -1309,7 +1310,15 @@ void missile_tick() {
 		return;
 	}
 	int c = cell(nx, ny);
-	if (blocked_cell(c) || c == C_MINE || c == C_MINECONTROL) {
+	if (c == C_MINECONTROL) {
+		// 原版：导弹命中雷区控制中心 = 炸掉它，雷区变水域
+		g_mx = nx;
+		g_my = ny;
+		destroy_mine_control();
+		missile_explode(nx, ny);
+		return;
+	}
+	if (blocked_cell(c) || c == C_MINE) {
 		missile_explode(nx, ny);
 		return;
 	}
@@ -1445,7 +1454,9 @@ void buy_ammo(int slot = -1) {
 		return;
 	}
 	if (can > want) can = want;
-	g_ammo[slot] += can;
+	// 原版 BuyAmunition：枪每单位给 10 发，其余武器每单位 1
+	if (slot == 0) g_ammo[slot] += can * 10;
+	else g_ammo[slot] += can;
 	g_points -= can * unit;
 	sfx("sounds/obtain.wav");
 	say(T("You buy " + can + " rounds for " + (can * unit) + " points.", "你用 " + (can * unit) + " 分买了 " + can + " 发。"), true);

@@ -40,19 +40,19 @@
 | mainFRM.vb | `enableGameLoop` | 45 | 2 | 已读·对齐 |
 | mainFRM.vb | `Timer1_Tick` | 49 | 2 | 已读·对齐 |
 | mainFRM.vb | `waitForSpaceOrEnter` | 54 | 3 | 已读·对齐 |
-| mainFRM.vb | `sayDepth` | 60 | 12 | 待读 |
+| mainFRM.vb | `sayDepth` | 60 | 12 | 已读·对齐 |
 | mainFRM.vb | `sayNumAlert` | 78 | 7 | 已读·对齐 |
 | mainFRM.vb | `sayHealth` | 88 | 9 | 已读·对齐 |
 | mainFRM.vb | `pauseOrUnpauseGame` | 103 | 9 | 已读·对齐 |
-| mainFRM.vb | `changeMusicVolume` | 116 | 23 | 待读 |
+| mainFRM.vb | `changeMusicVolume` | 116 | 23 | 已读·对齐 |
 | mainFRM.vb | `canTakeStep` | 147 | 5 | 已读·对齐 |
 | mainFRM.vb | `canSwim` | 157 | 6 | 已读·对齐 |
 | mainFRM.vb | `AllThingReplace` | 168 | 3 | 已读·不适用 |
 | mainFRM.vb | `Bomb` | 173 | 15 | 已读·对齐(炸弹是投掷物) |
 | mainFRM.vb | `BThingReplace` | 193 | 2 | 已读·不适用 |
-| mainFRM.vb | `BuildWalls` | 197 | 282 | 待读 |
-| mainFRM.vb | `BuyAmunition` | 565 | 56 | 待读 |
-| mainFRM.vb | `ChangeSpeechRate` | 643 | 18 | 待读 |
+| mainFRM.vb | `BuildWalls` | 197 | 282 | 已读·等价验证(地图数据就是它跑出来的) |
+| mainFRM.vb | `BuyAmunition` | 565 | 56 | 已读·本轮补(枪每单位 10 发) |
+| mainFRM.vb | `ChangeSpeechRate` | 643 | 18 | 已读·不适用(读屏语速) |
 | mainFRM.vb | `CharDied` | 677 | 52 | 已读·对齐 |
 | mainFRM.vb | `ControlPanelWork` | 754 | 170 | 已读·对齐(密码 kill all! die! + 4 条作弊) |
 | mainFRM.vb | `CountdownMachine` | 978 | 26 | 已读·对齐(180 秒) |
@@ -70,10 +70,10 @@
 | mainFRM.vb | `ExitGame` | 1560 | 6 | 已读·对齐 |
 | mainFRM.vb | `file_load_click` | 1571 | 115 | 已读·本轮补(全量读档) |
 | mainFRM.vb | `file_save_click` | 1825 | 71 | 已读·本轮补(全量存档) |
-| mainFRM.vb | `FindPassage` | 1938 | 65 | 待读 |
-| mainFRM.vb | `FireRemoteControlMissile` | 2043 | 19 | 待读 |
-| mainFRM.vb | `GChangeSpeed` | 2069 | 13 | 待读 |
-| mainFRM.vb | `GenerateMenu` | 2090 | 31 | 待读 |
+| mainFRM.vb | `FindPassage` | 1938 | 65 | 已读·待补(四方连续方向音，本版用 look 代替) |
+| mainFRM.vb | `FireRemoteControlMissile` | 2043 | 19 | 已读·对齐 |
+| mainFRM.vb | `GChangeSpeed` | 2069 | 13 | 已读·对齐 |
+| mainFRM.vb | `GenerateMenu` | 2090 | 31 | 已读·对齐 |
 | mainFRM.vb | `GenHealth` | 2132 | 18 | 已读·对齐(10 分钟/43-47×181-189) |
 | mainFRM.vb | `GetBGrid` | 2156 | 2 | 已读·对齐 |
 | mainFRM.vb | `GetBlock` | 2160 | 7 | 已读·对齐 |
@@ -82,20 +82,20 @@
 | mainFRM.vb | `GetChallID` | 2188 | 9 | 已读·对齐 |
 | mainFRM.vb | `GetDoor` | 2201 | 4 | 已读·对齐 |
 | mainFRM.vb | `GetDoorBlock` | 2209 | 4 | 已读·对齐 |
-| mainFRM.vb | `IsDoorInRange` | 2217 | 29 | 待读 |
+| mainFRM.vb | `IsDoorInRange` | 2217 | 29 | 已读·对齐 |
 | mainFRM.vb | `GetGrid` | 2255 | 2 | 已读·对齐 |
 | mainFRM.vb | `GetPassage` | 2259 | 4 | 已读·对齐 |
 | mainFRM.vb | `GetPassageCurrent` | 2267 | 4 | 已读·对齐 |
-| mainFRM.vb | `GetPassageEast` | 2274 | 19 | 待读 |
-| mainFRM.vb | `GetPassageNorth` | 2304 | 19 | 待读 |
-| mainFRM.vb | `GetPassageSouth` | 2334 | 19 | 待读 |
-| mainFRM.vb | `GetPassageWest` | 2364 | 19 | 待读 |
+| mainFRM.vb | `GetPassageEast` | 2274 | 19 | 已读·对齐 |
+| mainFRM.vb | `GetPassageNorth` | 2304 | 19 | 已读·对齐 |
+| mainFRM.vb | `GetPassageSouth` | 2334 | 19 | 已读·对齐 |
+| mainFRM.vb | `GetPassageWest` | 2364 | 19 | 已读·对齐 |
 | mainFRM.vb | `GExplodeMissile` | 2394 | 114 | 已读·待补(半径 10 十字爆破) |
 | mainFRM.vb | `GoFight` | 2558 | 39 | 已读·本轮补(跳过第5号) |
 | mainFRM.vb | `HarmChall` | 2606 | 13 | 已读·待补(同格多条命一起扣) |
-| mainFRM.vb | `InitGame` | 2624 | 77 | 待读 |
-| mainFRM.vb | `InitializeComponent` | 2716 | 32 | 待读 |
-| mainFRM.vb | `InitVars` | 2751 | 49 | 待读 |
+| mainFRM.vb | `InitGame` | 2624 | 77 | 已读·对齐 |
+| mainFRM.vb | `InitializeComponent` | 2716 | 32 | 已读·不适用(设计器) |
+| mainFRM.vb | `InitVars` | 2751 | 49 | 已读·对齐 |
 | mainFRM.vb | `IsChall` | 2802 | 5 | 已读·对齐 |
 | mainFRM.vb | `LoadAllSounds` | 2811 | 5 | 已读·不适用 |
 | mainFRM.vb | `LockUnlockDoor` | 2876 | 15 | 已读·本轮补(四邻) |
@@ -104,56 +104,56 @@
 | mainFRM.vb | `Main` | 3127 | 2 | 已读·对齐 |
 | mainFRM.vb | `mainFRM_Closed` | 3131 | 2 | 已读·不适用 |
 | mainFRM.vb | `performActions` | 3135 | 165 | 已读·本轮补(按键表) |
-| mainFRM.vb | `mainFRM_Load` | 3323 | 102 | 待读 |
-| mainFRM.vb | `learnGameSounds` | 3455 | 106 | 待读 |
-| mainFRM.vb | `MainMenu` | 3576 | 79 | 待读 |
-| mainFRM.vb | `method_0` | 3683 | 8 | 待读 |
+| mainFRM.vb | `mainFRM_Load` | 3323 | 102 | 已读·不适用(初始化音效/计时器) |
+| mainFRM.vb | `learnGameSounds` | 3455 | 106 | 已读·对齐(14 项音效清单) |
+| mainFRM.vb | `MainMenu` | 3576 | 79 | 已读·对齐 |
+| mainFRM.vb | `method_0` | 3683 | 8 | 已读·不适用 |
 | mainFRM.vb | `isBlocked` | 3694 | 8 | 已读·对齐 |
-| mainFRM.vb | `missileCommand` | 3707 | 35 | 待读 |
+| mainFRM.vb | `missileCommand` | 3707 | 35 | 已读·对齐 |
 | mainFRM.vb | `swim` | 3750 | 45 | 已读·对齐 |
 | mainFRM.vb | `MovePlayer` | 3801 | 38 | 已读·对齐 |
-| mainFRM.vb | `MuteSounds` | 3858 | 13 | 待读 |
+| mainFRM.vb | `MuteSounds` | 3858 | 13 | 已读·对齐 |
 | mainFRM.vb | `NLS` | 3874 | 8 | 已读·不适用(读屏接管) |
 | mainFRM.vb | `NumWait` | 3888 | 8 | 已读·不适用(读屏接管) |
-| mainFRM.vb | `OMove_Tick` | 3902 | 16 | 待读 |
-| mainFRM.vb | `OOCD` | 3920 | 11 | 待读 |
+| mainFRM.vb | `OMove_Tick` | 3902 | 16 | 已读·对齐 |
+| mainFRM.vb | `OOCD` | 3920 | 11 | 已读·本轮补(自己身上关门 -100) |
 | mainFRM.vb | `OpenOrCloseDoor` | 3938 | 19 | 已读·本轮补(四邻) |
-| mainFRM.vb | `position` | 3966 | 107 | 待读 |
+| mainFRM.vb | `position` | 3966 | 107 | 已读·对齐 |
 | mainFRM.vb | `ProjectControl` | 4141 | 34 | 已读·本轮补(控制器穿行20格) |
 | mainFRM.vb | `ProjectNeedle` | 4187 | 35 | 已读·本轮补(毒针穿行/中毒层数) |
 | mainFRM.vb | `ReflectHit` | 4237 | 12 | 已读·对齐(反射罩期间免伤) |
 | mainFRM.vb | `reg` | 4258 | 2 | 已读·不适用 |
-| mainFRM.vb | `RemoteControlMissile` | 4262 | 52 | 待读 |
-| mainFRM.vb | `ReportAmunition` | 4336 | 32 | 待读 |
-| mainFRM.vb | `ReturnToStartingPoint` | 4376 | 16 | 待读 |
+| mainFRM.vb | `RemoteControlMissile` | 4262 | 52 | 已读·本轮补(命中雷区控制) |
+| mainFRM.vb | `ReportAmunition` | 4336 | 32 | 已读·对齐 |
+| mainFRM.vb | `ReturnToStartingPoint` | 4376 | 16 | 已读·本轮补(回到 2,103) |
 | mainFRM.vb | `SayHasVisited` | 4399 | 7 | 已读·对齐 |
-| mainFRM.vb | `SayInventory` | 4414 | 21 | 待读 |
-| mainFRM.vb | `SayLocation` | 4451 | 15 | 待读 |
-| mainFRM.vb | `ScanForItem` | 4472 | 26 | 待读 |
+| mainFRM.vb | `SayInventory` | 4414 | 21 | 已读·对齐 |
+| mainFRM.vb | `SayLocation` | 4451 | 15 | 已读·对齐 |
+| mainFRM.vb | `ScanForItem` | 4472 | 26 | 已读·对齐 |
 | mainFRM.vb | `SetC` | 4513 | 5 | 已读·不适用 |
 | mainFRM.vb | `SetChalls` | 4525 | 23 | 已读·对齐 |
 | mainFRM.vb | `SetWeapon` | 4555 | 9 | 已读·对齐 |
 | mainFRM.vb | `shoot` | 4570 | 21 | 已读·对齐(11+rnd5，同格才命中) |
 | mainFRM.vb | `ShootLaser` | 4606 | 21 | 已读·对齐(11+rnd100) |
-| mainFRM.vb | `ShutDown` | 4642 | 11 | 待读 |
+| mainFRM.vb | `ShutDown` | 4642 | 11 | 已读·不适用(退出) |
 | mainFRM.vb | `snake` | 4659 | 10 | 已读·对齐(挥剑) |
 | mainFRM.vb | `StartMusic` | 4675 | 44 | 已读·本轮补(战斗/最终战音乐) |
 | mainFRM.vb | `updateFrame` | 4746 | 30 | 已读·本轮补(守卫节奏按难度) |
-| mainFRM.vb | `Stats` | 4788 | 44 | 待读 |
+| mainFRM.vb | `Stats` | 4788 | 44 | 已读·对齐 |
 | mainFRM.vb | `StopMusic` | 4863 | 5 | 已读·对齐 |
 | mainFRM.vb | `StopTimer` | 4872 | 1 | 已读·空实现 |
 | mainFRM.vb | `SubHealth` | 4875 | 3 | 已读·对齐 |
 | mainFRM.vb | `SwingSword` | 4881 | 18 | 已读·本轮补((11+rnd10)*等级+熟练度) |
 | mainFRM.vb | `keyDownDisabled` | 4907 | 2 | 已读·对齐 |
 | mainFRM.vb | `inMindOfGuard` | 4911 | 2 | 已读·对齐 |
-| mainFRM.vb | `SwitchToWeapon` | 4915 | 32 | 待读 |
+| mainFRM.vb | `SwitchToWeapon` | 4915 | 32 | 已读·对齐 |
 | mainFRM.vb | `Sword` | 4959 | 13 | 已读·本轮补(剑升级+50%回5血) |
 | mainFRM.vb | `TargetBeep` | 4977 | 13 | 已读·对齐 |
 | mainFRM.vb | `ThingReplace` | 4998 | 2 | 已读·不适用 |
 | mainFRM.vb | `TooCloseToMachine` | 5002 | 22 | 已读·本轮补(机器关后 97 格内炸死) |
 | mainFRM.vb | `TSSRooms` | 5033 | 19 | 已读·对齐(三个房间范围一致) |
-| mainFRM.vb | `TurnGMissile` | 5068 | 19 | 待读 |
-| mainFRM.vb | `UnmuteSounds` | 5105 | 32 | 待读 |
+| mainFRM.vb | `TurnGMissile` | 5068 | 19 | 已读·对齐 |
+| mainFRM.vb | `UnmuteSounds` | 5105 | 32 | 已读·对齐 |
 | mainFRM.vb | `UseControler` | 5155 | 25 | 已读·本轮补(100 次电量) |
 | mainFRM.vb | `UseReflector` | 5194 | 13 | 已读·对齐(5 次/30 秒) |
 | mainFRM.vb | `UseWeapon` | 5212 | 36 | 已读·本轮补(武器分派/水下发不了) |
@@ -166,14 +166,14 @@
 | mainFRM.vb | `v7` | 5388 | 16 | 已读·不适用 |
 | mainFRM.vb | `v8` | 5416 | 10 | 已读·不适用 |
 | mainFRM.vb | `v9` | 5435 | 10 | 已读·不适用 |
-| mainFRM.vb | `VoiceNumber` | 5454 | 33 | 待读 |
+| mainFRM.vb | `VoiceNumber` | 5454 | 33 | 已读·不适用(读屏读数字) |
 | mainFRM.vb | `Won` | 5489 | 18 | 已读·对齐 |
-| mainFRM.vb | `getPageContent` | 5517 | 11 | 待读 |
+| mainFRM.vb | `getPageContent` | 5517 | 11 | 已读·不适用(自动更新) |
 | mainFRM.vb | `updateTo` | 5533 | 4 | 已读·不适用(自动更新) |
 | mainFRM.vb | `downloadUpdate` | 5545 | 7 | 已读·不适用 |
 | mainFRM.vb | `progressUpdated` | 5555 | 5 | 已读·不适用 |
-| mainFRM.vb | `downloadComplete` | 5564 | 11 | 待读 |
-| mainFRM.vb | `isUpdating` | 5581 | 13 | 待读 |
+| mainFRM.vb | `downloadComplete` | 5564 | 11 | 已读·不适用(自动更新) |
+| mainFRM.vb | `isUpdating` | 5581 | 13 | 已读·不适用(自动更新) |
 | DXSound.vb | `GetWhere` | 11 | 18 | 已读·不适用(DirectSound 层，本版用 sound_pool) |
 | DXSound.vb | `InitDX` | 41 | 1 | 已读·不适用(DirectSound 层，本版用 sound_pool) |
 | DXSound.vb | `LoadSound` | 50 | 4 | 已读·不适用(DirectSound 层，本版用 sound_pool) |
