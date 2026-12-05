@@ -50,17 +50,17 @@ void lang_init() {
 	if (g_tr_en.length() > 0) return;
 	// ---- 界面 / 菜单 ----
 	tr_add("Treasure Hunt", "寻宝行动");
-	tr_add("Start a new game", "开始新游戏");
-	tr_add("Load game", "读取存档");
+	tr_add("Start new game", "开始新游戏");
+	tr_add("Load saved game", "读取存档");
 	tr_add("Instructions", "操作说明");
-	tr_add("Quit", "退出");
+	tr_add("Exit game", "退出游戏");
 	tr_add("Choose a difficulty", "选择难度");
 	tr_add("Easy", "简单");
 	tr_add("Moderate", "普通");
-	tr_add("Challenging", "困难");
+	tr_add("Moderately Impossible", "极其困难");
 	tr_add("Impossible", "不可能");
 	tr_add("Game menu", "游戏菜单");
-	tr_add("Return to game", "返回游戏");
+	tr_add("Resume game", "继续游戏");
 	tr_add("Save game", "保存游戏");
 	tr_add("Status", "状态");
 	tr_add("Quit to main menu", "退回主菜单");
@@ -308,4 +308,8 @@ void lang_init() {
 	tr_add("Cheats", "作弊码");
 	tr_add("Enter the code", "输入密码");
 	tr_add("Buy ammunition, five points a round.", "买弹药，每发五分。");
+
+	tr_add("inventory listing.", "物品清单。");
+	tr_add("yes", "是");
+	tr_add("no", "否");
 }

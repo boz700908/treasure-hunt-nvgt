@@ -222,7 +222,9 @@ void report_coords() {
 string bearing_line(const string &in name, int tx, int ty) {
 	int d = distance_to(tx, ty);
 	string dir = compass(tx - g_px, ty - g_py);
-	return T(name + ", " + d + " feet " + dir + ".", name + "，" + d + " 英尺，偏" + dir + "。");
+	// 原版 npos*.wav 的说法：“The <目标> is to the <方向>”
+	return T("The " + name + " is to the " + dir + ", " + d + " feet away.",
+	      name + "在" + dir + "方向，" + d + " 英尺。");
 }
 
 void report_bearings() {
@@ -235,6 +237,8 @@ void report_bearings() {
 }
 
 void report_inventory() {
+	// 原版 i.wav 开头就是 “inventory listing.”
+	say(T("inventory listing.", "物品清单。"), true);
 	string s = "You have ";
 	int n = 0;
 	for (int i = 0; i < 8; i++) {
@@ -874,7 +878,7 @@ int choose_difficulty() {
 	array<string> items;
 	items.insert_last("Easy");
 	items.insert_last("Moderate");
-	items.insert_last("Challenging");
+	items.insert_last("Moderately Impossible");
 	items.insert_last("Impossible");
 	int r = menu_choose("Choose a difficulty", items);
 	if (r < 0) return 1;
@@ -903,7 +907,7 @@ void in_game_menu() {
 	bool done = false;
 	while (!done) {
 		array<string> items;
-		items.insert_last("Return to game");
+		items.insert_last("Resume game");
 		items.insert_last("Actions");
 		items.insert_last("Information");
 		items.insert_last("Navigation");
@@ -911,7 +915,7 @@ void in_game_menu() {
 		items.insert_last("Buy Amunition");
 		items.insert_last("Settings");
 		items.insert_last("Save game");
-		items.insert_last("Load game");
+		items.insert_last("Load saved game");
 		items.insert_last("Instructions");
 		items.insert_last("Quit to main menu");
 		int r = menu_choose("Game menu", items);
@@ -940,13 +944,13 @@ void main_menu() {
 	g_quit = false;
 	while (!g_quit) {
 		array<string> items;
-		items.insert_last("Start a new game");
+		items.insert_last("Start new game");
 		items.insert_last("Load game");
 		items.insert_last("Instructions");
 		items.insert_last("Learn game sounds");
 		items.insert_last("Language");
 		items.insert_last("About");
-		items.insert_last("Quit");
+		items.insert_last("Exit game");
 		int r = menu_choose("Treasure Hunt", items);
 		if (r == 0) {
 			g_difficulty = choose_difficulty();
@@ -1014,8 +1018,8 @@ void handle_discrete_keys() {
 	if (key_pressed(KEY_B)) { buy_ammo(); return; }
 	if (key_pressed(KEY_C)) { report_alerts(); return; }
 	if (key_pressed(KEY_V)) {
-		if (g_visited[g_py * MAP_W + g_px]) say(T("You have been here before.", "你来过这里。"), true);
-		else say(T("This is a new spot.", "这里是新的地方。"), true);
+		if (g_visited[g_py * MAP_W + g_px]) say(T("yes", "是"), true);
+		else say(T("no", "否"), true);
 		return;
 	}
 	if (key_pressed(KEY_D)) {

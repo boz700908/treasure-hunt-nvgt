@@ -63,3 +63,25 @@
 
 `r1..r17.wav` 与 `intro.wav` 的英文是**按录音逐字校对**的（见 `docs/narration-audio-check.md`），
 中文按录音内容翻，保留原话的口语感（例如 r6「Holy hell, Munawar! Take cover!」→「我的天，穆纳瓦！找掩体！」）。
+
+## 六、按音频实际朗读对齐的第二批（2026-12-05）
+
+### 已按音频改写的播报
+
+| 场景 | 原版音频 | 现在说的英文 |
+| --- | --- | --- |
+| 导航 T | `npos*.wav`（ASR 得到 “the mind control center is to the …”） | `The vault is to the northeast, 120 feet away.`（The X is to the Y 句式） |
+| 物品 I | `i.wav` = “inventory listing.” | 先念 `inventory listing.`，再逐项报 |
+| 是否来过 V | `nyes.wav` / `nno.wav` | 只念 `yes` / `no` |
+| 血量/弹药/警戒/深度 | 原版只念数字（`VoiceNumber`）+ `ntfeet` | 保留极短标签 + 数字（纯数字离开上下文没意义，这是必要的补充） |
+| 主菜单 | `menu_a1/a2/a4`（真人录音） | `Start new game` / `Load saved game` / `Exit game` |
+| 游戏内菜单 | `menu_a1a` = “resume game” | `Resume game` |
+| 难度 | `menu_d1..d4` | `Easy` / `Moderate` / `Moderately Impossible` / `Impossible` |
+
+### 关于合成语音那批（说明）
+
+`npos*`、`nstatus*`、`nbuyamunition*` 这批是 2004 年的**合成语音**，用 faster-whisper 的 tiny/base/small 三种模型转录，
+只有个别能听清（例如 `i.wav` = “inventory listing.”、`npos1.wav` = “the mind control center is to the …”），
+其余出来是乱码（TTS 在 2004 年的采样与韵律对 ASR 很不友好）。
+所以这几处采用「**能听清的部分照抄，听不清的按同一句式重建**」的办法，并在上表标明。
+如果你手上有这几句的原文（或能听一遍），发我，我逐条替换成逐字一致。
