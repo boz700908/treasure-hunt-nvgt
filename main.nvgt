@@ -84,7 +84,8 @@ int g_depth = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
 bool g_battle_music = false;
-timer g_guard_timer;
+timer g_tmc_timer;
+ timer g_guard_timer;
 bool g_missile = false;
 int g_mx = 0;
 int g_my = 0;
@@ -879,12 +880,30 @@ void destroy_mine_control() {
 // ---- 存档 ----
 
 string save_to_text() {
+	// 原版 file_save_click 存的东西：所有标量 + 整张 Grid + 所有守卫
 	string s = "";
 	s += g_px + "|" + g_py + "|" + g_health + "|" + g_points + "|" + g_selected + "|";
 	s += "" + b2i(g_panel_done) + "|" + b2i(g_has_key) + "|" + b2i(g_has_card) + "|";
 	s += "" + b2i(g_machine_off) + "|" + b2i(g_machine_blown) + "|" + b2i(g_mines_dead) + "|";
-	s += "" + b2i(g_has_masterkey) + "\n";
+	s += "" + b2i(g_has_masterkey) + "|" + b2i(g_machine_counting) + "|" + g_machine_seconds + "|";
+	s += "" + b2i(g_escaping) + "|" + g_escape_seconds + "|" + g_brutus_stage + "|" + b2i(g_brutus_dead) + "|";
+	s += "" + b2i(g_teleported) + "|" + b2i(g_battle_music) + "|";
+	s += "" + g_difficulty + "|" + g_water_health + "|" + b2i(g_health_warned) + "\n";
+	// 武器与弹药
 	for (int i = 0; i < 8; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
+	// 地图差异（只存和原始地图不一样的格子）
+	s += "@grid\n";
+	for (int y = 1; y <= MAP_H; y++) {
+		for (int x = 1; x <= MAP_W; x++) {
+			if (cell(x, y) != orig_cell(x, y)) s += x + "," + y + "," + cell(x, y) + ";";
+		}
+	}
+	s += "\n@guards\n";
+	for (int i = 0; i < g_guard_count; i++) {
+		if (g_gstate[i] == GSTATE_DEAD) continue;
+		s += i + "," + g_gx[i] + "," + g_gy[i] + "," + g_ghp[i] + "," + g_gstate[i] + "," + g_gtype[i] + ";";
+	}
+	s += "\n";
 	return s;
 }
 
@@ -892,7 +911,7 @@ bool load_from_text(const string &in text) {
 	string[] lines = text.split("\n");
 	if (lines.length() < 2) return false;
 	string[] f = lines[0].split("|");
-	if (f.length() < 12) return false;
+	if (f.length() < 23) return false;
 	g_px = parse_int(f[0]);
 	g_py = parse_int(f[1]);
 	g_health = parse_int(f[2]);
@@ -905,18 +924,80 @@ bool load_from_text(const string &in text) {
 	g_machine_blown = parse_int(f[9]) == 1;
 	g_mines_dead = parse_int(f[10]) == 1;
 	g_has_masterkey = parse_int(f[11]) == 1;
+	g_machine_counting = parse_int(f[12]) == 1;
+	g_machine_seconds = parse_int(f[13]);
+	g_escaping = parse_int(f[14]) == 1;
+	g_escape_seconds = parse_int(f[15]);
+	g_brutus_stage = parse_int(f[16]);
+	g_brutus_dead = parse_int(f[17]) == 1;
+	g_teleported = parse_int(f[18]) == 1;
+	g_battle_music = parse_int(f[19]) == 1;
+	g_difficulty = parse_int(f[20]);
+	g_water_health = parse_int(f[21]);
+	g_health_warned = parse_int(f[22]) == 1;
+	guards_set_difficulty(g_difficulty);
+
+	// 武器与弹药
 	g_weapons.resize(8);
 	g_ammo.resize(8);
-	for (int i = 0; i < 8; i++) {
-		g_weapons[i] = "";
-		g_ammo[i] = 0;
-	}
+	for (int i = 0; i < 8; i++) { g_weapons[i] = ""; g_ammo[i] = 0; }
 	for (int i = 1; i < 9 && i < int(lines.length()); i++) {
 		string[] w = lines[i].split("|");
 		if (w.length() < 2) continue;
 		g_weapons[i - 1] = w[0];
 		g_ammo[i - 1] = parse_int(w[1]);
 	}
+
+	int gi = -1;
+	int ui = -1;
+	for (int i = 0; i < int(lines.length()); i++) {
+		if (lines[i] == "@grid") gi = i;
+		if (lines[i] == "@guards") ui = i;
+	}
+
+	// 地图：先恢复成原始地图，再套上存档里的差异
+	if (gi >= 0) {
+		for (int y = 1; y <= MAP_H; y++)
+			for (int x = 1; x <= MAP_W; x++)
+				if (cell(x, y) != orig_cell(x, y)) set_cell(x, y, orig_cell(x, y));
+		string block = "";
+		for (int i = gi + 1; i < int(lines.length()); i++) {
+			if (lines[i] == "@guards") break;
+			block += lines[i];
+		}
+		string[] items = block.split(";");
+		for (uint k = 0; k < items.length(); k++) {
+			if (items[k] == "") continue;
+			string[] p = items[k].split(",");
+			if (p.length() < 3) continue;
+			int x = parse_int(p[0]);
+			int y = parse_int(p[1]);
+			if (x >= 1 && x <= MAP_W && y >= 1 && y <= MAP_H) set_cell(x, y, parse_int(p[2]));
+		}
+	}
+
+	// 守卫：先全部标死，再按存档复活
+	if (ui >= 0) {
+		for (int i = 0; i < g_guard_count; i++) g_gstate[i] = GSTATE_DEAD;
+		g_guard_alert = 0;
+		string block = "";
+		for (int i = ui + 1; i < int(lines.length()); i++) block += lines[i];
+		string[] items = block.split(";");
+		for (uint k = 0; k < items.length(); k++) {
+			if (items[k] == "") continue;
+			string[] p = items[k].split(",");
+			if (p.length() < 6) continue;
+			int i = parse_int(p[0]);
+			if (i < 0 || i >= g_guard_count) continue;
+			g_gx[i] = parse_int(p[1]);
+			g_gy[i] = parse_int(p[2]);
+			g_ghp[i] = parse_int(p[3]);
+			g_gstate[i] = parse_int(p[4]);
+			g_gtype[i] = parse_int(p[5]);
+			if (g_gstate[i] == GSTATE_FIGHT) g_guard_alert++;
+		}
+	}
+
 	sync_pos();
 	return true;
 }
@@ -1472,6 +1553,18 @@ void tick_target_beep() {
 	if (guards_at(g_px, g_py, gi)) {
 		g_target_beep_timer.restart();
 		sfx("sounds/target.wav");
+	}
+}
+
+// 原版 TooCloseToMachine：机器关掉后，离机器（2,2）97 格以内会被引爆
+void tick_too_close_to_machine() {
+	if (g_dead || g_won) return;
+	if (!g_machine_off) return;
+	if (!g_tmc_timer.has_elapsed(1000)) return;
+	g_tmc_timer.restart();
+	if (g_px <= MACHINE_X + 0x61 && g_py <= MACHINE_Y + 0x61) {
+		sfx("sounds/bigblast.wav");
+		die("The machine blows while you are still standing too close to it.");
 	}
 }
 
@@ -2037,7 +2130,12 @@ void play_game() {
 		// 原版：有守卫警戒时放 battle.wav，全部摆脱后回 background.wav
 		if (!g_battle_music && guards_alert_count() > 0) { g_battle_music = true; music_play("sounds/battle.wav", true); }
 		else if (g_battle_music && guards_alert_count() == 0) { g_battle_music = false; music_play("sounds/background.wav", true); }
-		if (g_guard_timer.has_elapsed(10)) {   // 原版 Timer1.Interval = frameTime = 10 ms
+		// 原版 updateFrame：EMove_Tick 的间隔由难度定（帧=10ms）→ 难度1 秒/2 0.6秒/3 0.4秒/4 0.1秒
+		int guard_interval = 1000;
+		if (g_difficulty == 2) guard_interval = 600;
+		else if (g_difficulty == 3) guard_interval = 400;
+		else if (g_difficulty >= 4) guard_interval = 100;
+		if (g_guard_timer.has_elapsed(guard_interval)) {
 			g_guard_timer.restart();
 			guards_tick();
 		}
@@ -2045,6 +2143,7 @@ void play_game() {
 		tick_target_beep();
 		tick_supply();
 		tick_escape();
+		tick_too_close_to_machine();
 		tick_health_warning();
 		tick_rooms();
 		tick_guard_yell();
