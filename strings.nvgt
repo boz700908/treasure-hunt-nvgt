@@ -32,7 +32,7 @@ string obj_name(int c) {
 	if (c == C_WATER) return T("water", "水");
 	if (c == C_MINE) return T("mine", "地雷");
 	if (c == C_MINEGUARD) return T("guard on the mine field", "雷区守卫");
-	if (c == C_MINECONTROL) return T("mine control center", "雷区控制中心");
+	if (c == C_MINECONTROL) return T("mine control", "雷区控制");
 	if (c == C_MACHINE) return T("cloning machine", "克隆机器");
 	if (c == C_TREASURE) return T("vault", "金库");
 	if (c == C_KEY) return T("chest", "箱子");
@@ -40,16 +40,16 @@ string obj_name(int c) {
 	if (c == C_CLOSEDDOOR) return T("closed door", "关着的门");
 	if (c == C_OPENDOOR) return T("open door", "开着的门");
 	if (c == C_LOCKEDDOOR) return T("locked door", "锁着的门");
-	if (c == C_PASSAGE) return T("hidden passage", "暗道");
-	if (c == C_LASER) return T("laser gun", "激光枪");
+	if (c == C_PASSAGE) return T("passage", "暗道");
+	if (c == C_LASER) return T("laser", "激光");
 	if (c == C_MISSILE) return T("missile", "导弹");
 	if (c == C_RMISSILE) return T("remote missile", "遥控导弹");
 	if (c == C_GLMISSILE) return T("guided missile", "制导导弹");
-	if (c == C_REFLECTOR) return T("bullet reflector", "子弹反射罩");
+	if (c == C_REFLECTOR) return T("reflector", "反射罩");
 	if (c == C_RBOMB) return T("bomb", "炸弹");
 	if (c == C_MOUSE) return T("mouse", "老鼠");
 	if (c == C_CHALLENGER) return T("guard", "守卫");
-	if (c == C_CHALLKEY) return T("guard with a key", "带钥匙的守卫");
+	if (c == C_CHALLKEY) return T("key guard", "带钥匙的守卫");
 	if (c == C_BRUTUS) return T("James Brutus", "詹姆斯·布鲁图斯");
 	if (c == C_CONTROLER) return T("mind control unit", "心灵控制器");
 	return "";
@@ -82,14 +82,14 @@ string region_of(int x, int y) {
 // ---- 武器 -----------------------------------------------------------
 
 string weapon_name(int slot) {
-	if (slot == 0) return T("gun", "手枪");
-	if (slot == 1) return T("sword", "剑");
-	if (slot == 2) return T("poisoned needles", "毒针");
-	if (slot == 3) return T("laser gun", "激光枪");
-	if (slot == 4) return T("remote controlled missile launcher", "遥控导弹发射器");
-	if (slot == 5) return T("bullet reflector", "子弹反射罩");
-	if (slot == 6) return T("mental capacity breacher", "心灵突破器");
-	if (slot == 7) return T("bombs", "炸弹");
+	if (slot == 0) return T("Gun", "手枪");
+	if (slot == 1) return T("Sword", "剑");
+	if (slot == 2) return T("Poisoned Needles", "毒针");
+	if (slot == 3) return T("Laser Gun", "激光枪");
+	if (slot == 4) return T("Remote Controled Missile Launcher", "遥控导弹发射器");
+	if (slot == 5) return T("Bullet Reflector", "子弹反射罩");
+	if (slot == 6) return T("Mental Capacity Breacher", "心灵突破器");
+	if (slot == 7) return T("Bombs", "炸弹");
 	return "nothing";
 }
 

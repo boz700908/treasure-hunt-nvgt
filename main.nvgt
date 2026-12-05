@@ -354,7 +354,7 @@ void die(const string &in reason) {
 
 void win_game() {
 	g_won = true;
-	say("The cloning machine is destroyed. You have completed your mission.", true);
+	say("Congratulations, you win!", true);
 	radio(18);
 	sfx("sounds/won.mp3");
 	music_stop();
@@ -427,20 +427,20 @@ void try_move(int dir) {
 	int ny = g_py + dy;
 	if (!in_bounds(nx, ny)) {
 		sfx("sounds/wallcrash.wav");
-		say("The edge of the base.", true);
+		say("wall", true);
 		return;
 	}
 	int c = cell(nx, ny);
 	if (blocked_cell(c)) {
 		if (c == C_WALL) {
 			sfx("sounds/wallcrash.wav");
-			say("Wall.", true);
+			say("wall", true);
 		} else if (c == C_LOCKEDDOOR) {
 			sfx("sounds/doorlock.wav");
-			say("The door is locked.", true);
+			say("locked door", true);
 		} else {
 			sfx("sounds/doorlock.wav");
-			say("The door is closed.", true);
+			say("closed door", true);
 		}
 		return;
 	}
@@ -531,17 +531,17 @@ void toggle_door() {
 	int c = cell(x, y);
 	if (c == C_LOCKEDDOOR) {
 		sfx("sounds/doorlock.wav");
-		say("That door is locked. Hold shift and press enter to unlock it with the master key.", true);
+		say(T("locked door. Shift enter unlocks it with the master key.", "锁着的门。按住 Shift 再按回车用万能钥匙解锁。"), true);
 		return;
 	}
 	if (c == C_CLOSEDDOOR) {
 		set_cell(x, y, C_OPENDOOR);
 		sfx("sounds/opendoor.wav");
-		say("The door opens.", true);
+		say("open door", true);
 	} else if (c == C_OPENDOOR) {
 		set_cell(x, y, C_CLOSEDDOOR);
 		sfx("sounds/closedoor.wav");
-		say("The door closes.", true);
+		say("closed door", true);
 	}
 }
 
@@ -556,17 +556,17 @@ void lock_door() {
 	int c = cell(x, y);
 	if (!g_has_masterkey) {
 		sfx("sounds/denied.wav");
-		say("You do not have the master key.", true);
+		say("no master key", true);
 		return;
 	}
 	if (c == C_LOCKEDDOOR) {
 		set_cell(x, y, C_CLOSEDDOOR);
 		sfx("sounds/doorunlock.wav");
-		say("The door is unlocked.", true);
+		say("unlocked door", true);
 	} else if (c == C_CLOSEDDOOR || c == C_OPENDOOR) {
 		set_cell(x, y, C_LOCKEDDOOR);
 		sfx("sounds/doorlock.wav");
-		say("The door is locked.", true);
+		say("locked door", true);
 	}
 }
 
@@ -631,7 +631,7 @@ void use_panel() {
 		return;
 	}
 	if (g_panel_done) {
-		say(T("The panel is already validated. Choose a cheat.", "面板已验证通过。选择一条作弊。"), true);
+		say(T("All cheats must be entered by pressing P at the control panel. Choose a cheat.", "作弊码必须在控制面板上按 P 输入。请选择一条作弊。"), true);
 		cheat_panel();
 		return;
 	}
@@ -908,7 +908,7 @@ void in_game_menu() {
 		items.insert_last("Information");
 		items.insert_last("Navigation");
 		items.insert_last("Weapons");
-		items.insert_last("Buy ammunition");
+		items.insert_last("Buy Amunition");
 		items.insert_last("Settings");
 		items.insert_last("Save game");
 		items.insert_last("Load game");
@@ -967,7 +967,11 @@ void main_menu() {
 		} else if (r == 5) {
 			show_about();
 		} else {
-			g_quit = true;
+			array<string> confirm;
+			confirm.insert_last(T("Yes", "是"));
+			confirm.insert_last(T("No", "否"));
+			int c2 = touch_select(T("Are you sure you want to exit Treasure Hunt?", "确定要退出寻宝行动吗？"), confirm, 1, 1);
+			if (c2 == 0) g_quit = true;
 		}
 	}
 }

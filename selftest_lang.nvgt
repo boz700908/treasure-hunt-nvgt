@@ -21,13 +21,13 @@ void main() {
 	check("dictionary loaded", g_tr_en.length() > 150, "" + g_tr_en.length());
 
 	g_lang = 0;
-	check("english default", tr("Wall.") == "Wall.", tr("Wall."));
+	check("english default", tr("wall") == "wall", tr("wall"));
 	check("english obj name", obj_name(C_WALL) == "wall", obj_name(C_WALL));
-	check("english weapon", weapon_name(0) == "gun", weapon_name(0));
+	check("english weapon", weapon_name(0) == "Gun", weapon_name(0));
 	check("english compass", compass(1, 1) == "northeast", compass(1, 1));
 
 	g_lang = 1;
-	check("chinese sentence", tr("Wall.") == "墙。", tr("Wall."));
+	check("chinese sentence", tr("wall") == "墙", tr("wall"));
 	check("chinese obj name", obj_name(C_TREASURE) == "金库", obj_name(C_TREASURE));
 	check("chinese weapon", weapon_name(1) == "剑", weapon_name(1));
 	check("chinese compass", compass(1, 1) == "东北", compass(1, 1));

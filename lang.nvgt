@@ -79,15 +79,23 @@ void lang_init() {
 	tr_add("The reflector shield is spent.", "反射罩能量用尽。");
 
 	// ---- 移动 / 障碍 ----
-	tr_add("Wall.", "墙。");
+	tr_add("wall", "墙");
 	tr_add("The edge of the base.", "到了基地边缘。");
-	tr_add("The door is closed.", "门关着。");
-	tr_add("The door is locked.", "门锁着。");
-	tr_add("The door opens.", "门打开了。");
-	tr_add("The door closes.", "门关上了。");
+	tr_add("closed door", "关着的门");
+	tr_add("locked door", "锁着的门");
+	tr_add("open door", "开着的门");
+	tr_add("unlocked door", "门解锁了。");
 	tr_add("The door is unlocked.", "门解锁了。");
-	tr_add("That door is locked. Hold shift and press enter to unlock it with the master key.", "那扇门锁着。按住 Shift 再按回车，用万能钥匙解锁。");
-	tr_add("You do not have the master key.", "你没有万能钥匙。");
+	tr_add("locked door. Shift enter unlocks it with the master key.", "锁着的门。按住 Shift 再按回车用万能钥匙解锁。");
+	tr_add("Gun", "手枪");
+	tr_add("Sword", "剑");
+	tr_add("Poisoned Needles", "毒针");
+	tr_add("Laser Gun", "激光枪");
+	tr_add("Remote Controled Missile Launcher", "遥控导弹发射器");
+	tr_add("Bullet Reflector", "子弹反射罩");
+	tr_add("Mental Capacity Breacher", "心灵突破器");
+	tr_add("Bombs", "炸弹");
+	tr_add("no master key", "没有万能钥匙");
 	tr_add("There is no door beside you.", "你身边没有门。");
 
 	// ---- 望远镜 ----
@@ -98,7 +106,7 @@ void lang_init() {
 	tr_add("water", "水");
 	tr_add("mine", "地雷");
 	tr_add("guard on the mine field", "雷区守卫");
-	tr_add("mine control center", "雷区控制中心");
+	tr_add("mine control", "雷区控制");
 	tr_add("cloning machine", "克隆机器");
 	tr_add("vault", "金库");
 	tr_add("chest", "箱子");
@@ -106,16 +114,16 @@ void lang_init() {
 	tr_add("closed door", "关着的门");
 	tr_add("open door", "开着的门");
 	tr_add("locked door", "锁着的门");
-	tr_add("hidden passage", "暗道");
-	tr_add("laser gun", "激光枪");
+	tr_add("passage", "暗道");
+	tr_add("laser", "激光");
 	tr_add("missile", "导弹");
 	tr_add("remote missile", "遥控导弹");
 	tr_add("guided missile", "制导导弹");
-	tr_add("bullet reflector", "子弹反射罩");
+	tr_add("reflector", "反射罩");
 	tr_add("bomb", "炸弹");
 	tr_add("mouse", "老鼠");
 	tr_add("guard", "守卫");
-	tr_add("guard with a key", "带钥匙的守卫");
+	tr_add("key guard", "带钥匙的守卫");
 	tr_add("James Brutus", "詹姆斯·布鲁图斯");
 	tr_add("mind control unit", "心灵控制器");
 	tr_add("gun", "手枪");
@@ -246,8 +254,17 @@ void lang_init() {
 	tr_add("Navigation", "导航");
 	tr_add("All targets", "全部目标");
 	tr_add("Weapons", "武器");
-	tr_add("Buy ammunition", "买弹药");
-	tr_add("Buy ammunition, five points a round", "买弹药，每发五分");
+	tr_add("Buy Amunition", "买弹药");
+	tr_add("Buy Amunition, five points a round", "买弹药，每发五分");
+	tr_add("Congratulations, you win!", "恭喜，你赢了！");
+	tr_add("Are you sure you want to exit Treasure Hunt?", "确定要退出寻宝行动吗？");
+	tr_add("Yes", "是");
+	tr_add("No", "否");
+	tr_add("All cheats must be entered by pressing P at the control panel. Choose a cheat.", "作弊码必须在控制面板上按 P 输入。请选择一条作弊。");
+	tr_add("Control Panel Keypad", "控制面板键盘");
+	tr_add("wall", "墙");
+	tr_add("closed door", "关着的门");
+	tr_add("locked door", "锁着的门");
 	tr_add("Settings", "设置");
 	tr_add("Scan", "扫描");
 	tr_add("Scan direction", "扫描方向");
