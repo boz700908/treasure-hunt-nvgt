@@ -274,7 +274,7 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 			g_panel_swipe = 0;
 			if (sel < 0) sel = int(items.length()) - 1;
 			if (sel >= int(items.length())) sel = 0;
-			say(items[sel], true);
+			say(items[sel] + ", " + (sel + 1) + " / " + items.length(), true);
 		}
 		if (g_panel_hover >= 0) {
 			if (g_panel_hover != sel && g_panel_hover < int(items.length())) {
@@ -296,11 +296,11 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 		if (key_pressed(KEY_UP) || key_pressed(KEY_LEFT)) {
 			sel--;
 			if (sel < 0) sel = int(items.length()) - 1;
-			say(items[sel], true);
+			say(items[sel] + ", " + (sel + 1) + " / " + items.length(), true);
 		} else if (key_pressed(KEY_DOWN) || key_pressed(KEY_RIGHT)) {
 			sel++;
 			if (sel >= int(items.length())) sel = 0;
-			say(items[sel], true);
+			say(items[sel] + ", " + (sel + 1) + " / " + items.length(), true);
 		} else if (key_pressed(KEY_RETURN) || key_pressed(KEY_SPACE)) {
 			result = sel;
 			break;

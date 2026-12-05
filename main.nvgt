@@ -1479,9 +1479,10 @@ void more_panel() {
 	items.insert_last(T("Save game", "保存游戏"));
 	items.insert_last(T("Load game", "读取存档"));
 	items.insert_last(T("Back to start", "回到出发点"));
+	items.insert_last(T("Settings", "设置"));
 	items.insert_last(T("Menu", "菜单"));
 	items.insert_last(T("Back", "返回"));
-	int r = touch_select(T("More", "更多"), items, 2, 8);
+	int r = touch_select(T("More", "更多"), items, 2, 9);
 	if (r == 0) weapon_panel();
 	else if (r == 1) info_panel();
 	else if (r == 2) use_panel();
@@ -1498,10 +1499,59 @@ void more_panel() {
 		sync_pos();
 		sfx("sounds/teleport.wav");
 		say("You return to your starting point.", true);
-	} else if (r == 7) in_game_menu();
+	} else if (r == 7) settings_panel();
+	else if (r == 8) in_game_menu();
 }
 
-// 买弹药面板（触屏也能买到）
+// 数字盘：网格式输入（电脑用方向键选、回车确定；手机上触摸探索 + 抬手）
+// 返回 -1 表示取消，否则返回 min..max 之间的数
+int number_pad(const string &in title, int minv, int maxv, int initial) {
+	string digits = "" + initial;
+	if (initial < minv) digits = "" + minv;
+	while (true) {
+		array<string> items;
+		items.insert_last("1");
+		items.insert_last("2");
+		items.insert_last("3");
+		items.insert_last("4");
+		items.insert_last("5");
+		items.insert_last("6");
+		items.insert_last("7");
+		items.insert_last("8");
+		items.insert_last("9");
+		items.insert_last("0");
+		items.insert_last(T("Backspace", "退格"));
+		items.insert_last(T("Confirm", "确认"));
+		items.insert_last(T("Cancel", "取消"));
+		int cur = digits == "" ? 0 : parse_int(digits);
+		say(title + ". " + T("Current value", "当前值") + " " + cur + ", " +
+		    T("maximum", "最大") + " " + maxv + ".", true);
+		int r = touch_select(title, items, 4, 12);
+		if (r < 0 || r == 12) return -1;
+		if (r == 10) {
+			if (digits.length() > 0) digits = digits.substr(0, int(digits.length()) - 1);
+			continue;
+		}
+		if (r == 11) {
+			int v = digits == "" ? 0 : parse_int(digits);
+			if (v < minv) { say(T("Too small.", "数字太小。"), true); continue; }
+			if (v > maxv) { say(T("Too large.", "数字太大。"), true); continue; }
+			return v;
+		}
+		if (digits.length() >= 4) continue;
+		if (digits == "0") digits = "";
+		if (r == 9) digits += "0";
+		else digits += items[r];
+		if (digits == "") digits = "0";
+		if (parse_int(digits) > maxv) {
+			digits = digits.substr(0, int(digits.length()) - 1);
+			say(T("Too large.", "数字太大。"), true);
+		}
+	}
+	return -1;
+}
+
+// 买弹药面板（触屏也能买到，数量用数字盘输入）
 void buy_panel() {
 	array<string> items;
 	array<int> slots;
@@ -1512,7 +1562,21 @@ void buy_panel() {
 	}
 	items.insert_last(T("Back", "返回"));
 	int r = touch_select(T("Buy ammunition, five points a round", "买弹药，每发五分"), items, 2, int(slots.length()));
-	if (r >= 0 && r < int(slots.length())) buy_ammo(slots[r]);
+	if (r < 0 || r >= int(slots.length())) return;
+	int slot = slots[r];
+	int unit = 5;
+	int afford = g_points / unit;
+	if (afford <= 0) {
+		say(T("You need at least five points for one round.", "至少要有五分才能买一发。"), true);
+		return;
+	}
+	int maxq = afford > 99 ? 99 : afford;
+	int qty = number_pad(T("How many rounds of " + weapon_name(slot), "买多少发 " + weapon_name(slot)), 1, maxq, maxq > 10 ? 10 : maxq);
+	if (qty <= 0) return;
+	g_ammo[slot] += qty;
+	g_points -= qty * unit;
+	sfx("sounds/obtain.wav");
+	say(T("You buy " + qty + " rounds for " + (qty * unit) + " points.", "你用 " + (qty * unit) + " 分买了 " + qty + " 发。"), true);
 }
 
 // 面板密码盘（不用打字）
@@ -1566,6 +1630,31 @@ void cheat_panel() {
 		else if (r == 1) do_cheat("i want all weapons!");
 		else if (r == 2) do_cheat("unlimit my health now!");
 		else do_cheat("unlimit my bullets now!");
+	}
+}
+
+void settings_panel() {
+	array<string> items;
+	items.insert_last(T("Music volume up", "音乐音量加"));
+	items.insert_last(T("Music volume down", "音乐音量减"));
+	items.insert_last(T("Mute music", "音乐静音"));
+	items.insert_last(T("Music full volume", "音乐满音量"));
+	items.insert_last(T("Language", "语言"));
+	items.insert_last(T("Pause or resume", "暂停或继续"));
+	items.insert_last(T("Speech rate", "朗读语速"));
+	items.insert_last(T("Back", "返回"));
+	int r = touch_select(T("Settings", "设置"), items, 2, 7);
+	if (r == 0) { music_volume(4); say(T("Music volume up.", "音乐音量加。"), true); }
+	else if (r == 1) { music_volume(-4); say(T("Music volume down.", "音乐音量减。"), true); }
+	else if (r == 2) { music_mute(); say(T("Music muted.", "音乐静音。"), true); }
+	else if (r == 3) { music_full(); say(T("Music at full volume.", "音乐满音量。"), true); }
+	else if (r == 4) choose_language();
+	else if (r == 5) {
+		g_paused = !g_paused;
+		if (g_paused) say(T("Paused.", "已暂停。"), true);
+		else say(T("Resumed.", "继续游戏。"), true);
+	} else if (r == 6) {
+		say(T("Speech rate is controlled by your screen reader, not by the game.", "朗读语速由屏幕阅读器控制，游戏里不调整。"), true);
 	}
 }
 
