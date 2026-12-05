@@ -331,4 +331,19 @@ void lang_init() {
 
 	tr_add("Input diagnostics", "输入诊断");
 	tr_add("Waiting for input. Press enter, or tap the screen.", "等待输入。按回车，或者在屏幕上点一下。");
+
+	tr_add("About", "关于");
+	tr_add("Learn game sounds", "声音教学");
+	tr_add("Buy Amunition", "买弹药");
+	tr_add("Quit to main menu", "退回主菜单");
+	tr_add("Save game", "保存游戏");
+	tr_add("Load saved game", "读取存档");
+	tr_add("Resume game", "继续游戏");
+	tr_add("Start new game", "开始新游戏");
+	tr_add("Exit game", "退出游戏");
+	tr_add("Choose a difficulty", "选择难度");
+	tr_add("Moderate", "普通");
+	tr_add("Moderately Impossible", "极其困难");
+	tr_add("Easy", "简单");
+	tr_add("Impossible", "不可能");
 }

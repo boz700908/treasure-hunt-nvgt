@@ -501,10 +501,9 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 			idle_since = ticks();
 		}
 		if (g_panel_hover >= 0) {
-			if (g_panel_hover != sel && g_panel_hover < int(items.length())) {
-				sel = g_panel_hover;
-				say(items[sel], true);
-			}
+			// 探索式触摸：手指压到哪一格只“播报”那一格，不改选中项
+			// （改选中项会把手势滑动吃掉，菜单滑动因此失灵）
+			if (g_panel_hover < int(items.length())) say(items[g_panel_hover], true);
 			g_panel_hover = -1;
 			idle_since = ticks();
 		}

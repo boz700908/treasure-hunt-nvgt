@@ -40,6 +40,60 @@ void main() {
 	check("chinese radio exact", tr("Brutus is down. Finish the machine and get out of here.") == "布鲁图斯倒下了。解决机器，然后离开这里。");
 	check("fill_n", fill_n("生命值 {n} 点。", 42) == "生命值 42 点。", fill_n("生命值 {n} 点。", 42));
 
+	// 菜单/面板里所有英文界面都要有中文
+	g_lang = 1;
+	array<string> ui;
+	ui.insert_last("Start new game");
+	ui.insert_last("Load saved game");
+	ui.insert_last("Instructions");
+	ui.insert_last("Learn game sounds");
+	ui.insert_last("Language");
+	ui.insert_last("About");
+	ui.insert_last("Exit game");
+	ui.insert_last("Resume game");
+	ui.insert_last("Actions");
+	ui.insert_last("Information");
+	ui.insert_last("Navigation");
+	ui.insert_last("Weapons");
+	ui.insert_last("Buy Amunition");
+	ui.insert_last("Settings");
+	ui.insert_last("Save game");
+	ui.insert_last("Quit to main menu");
+	ui.insert_last("Back");
+	ui.insert_last("Confirm");
+	ui.insert_last("Cancel");
+	ui.insert_last("Restart");
+	ui.insert_last("Easy");
+	ui.insert_last("Moderate");
+	ui.insert_last("Moderately Impossible");
+	ui.insert_last("Impossible");
+	ui.insert_last("Choose a difficulty");
+	ui.insert_last("Choose a save slot");
+	ui.insert_last("Slot 1");
+	ui.insert_last("Slot 2");
+	ui.insert_last("Slot 3");
+	ui.insert_last("Input diagnostics");
+	ui.insert_last("Speech rate");
+	ui.insert_last("Pause or resume");
+	ui.insert_last("All targets");
+	ui.insert_last("Health");
+	ui.insert_last("Full status");
+	ui.insert_last("Coordinates");
+	ui.insert_last("Bearings");
+	ui.insert_last("Inventory");
+	ui.insert_last("Ammunition");
+	ui.insert_last("Guards on alert");
+	ui.insert_last("Visited here");
+	ui.insert_last("Difficulty");
+	ui.insert_last("Depth");
+	ui.insert_last("Points");
+	int untranslated = 0;
+	string first_bad = "";
+	for (uint i = 0; i < ui.length(); i++) {
+		if (tr(ui[i]) == ui[i]) { untranslated++; if (first_bad == "") first_bad = ui[i]; }
+	}
+	check("all UI strings translated", untranslated == 0, "" + untranslated + " missing, first=" + first_bad);
+
 	g_lang = 0;
 	check("back to english", obj_name(C_WALL) == "wall", obj_name(C_WALL));
 

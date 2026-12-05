@@ -192,14 +192,12 @@ string radio_zh(int index) {
 
 string intro_audio_text() {
 	return "Treasure Hunt version 4, copyrighted 2002 to 2004 by Munawar Bijani and the BPC Programs software division. "
-	"This game is written by Munawar Bijani, sounds produced by Philip Bennefall, music composed by Kelly Sapergia. "
-	"Press space or enter to continue.";
+	"This game is written by Munawar Bijani, sounds produced by Philip Bennefall, music composed by Kelly Sapergia.";
 }
 
 string intro_audio_zh() {
 	return "寻宝行动 第四版，2002 至 2004 年版权所有，穆纳瓦·比贾尼与 BPC Programs 软件部。"
-	"游戏编写：穆纳瓦·比贾尼；音效制作：菲利普·本尼福尔；音乐作曲：凯莉·萨佩吉亚。"
-	"按空格或回车继续。";
+	"游戏编写：穆纳瓦·比贾尼；音效制作：菲利普·本尼福尔；音乐作曲：凯莉·萨佩吉亚。";
 }
 
 string intro_text() {
