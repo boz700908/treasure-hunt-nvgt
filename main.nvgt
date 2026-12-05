@@ -1284,6 +1284,7 @@ void start_brutus_fight() {
 	guards_brutus_spawn(7000);   // 原版 0x1B58
 	radio(13);
 	radio(14);
+	narrate("sounds/talk2brutus.wav", "");   // 原版 TalkToBrutusSound
 	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
 }
 
@@ -1302,6 +1303,7 @@ void brutus_died() {
 	} else if (g_brutus_stage == 3) {
 		g_brutus_stage = 4;
 		g_brutus_dead = true;
+		narrate("sounds/brutusdietalk.wav", "");   // 原版 KillBrutusSound
 		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
 		radio(15);
 		say_seq("The cloning machine is still running. Blow it up.");
@@ -1910,8 +1912,10 @@ void main() {
 		exit();
 	}
 	music_play("sounds/menus.wav", true);
-	// 开场版权信息（原版是 13 秒合成语音 + “Press space or enter to continue”）
-	// **一次说完**：分成两句时后一句会把前一句掐掉（读屏的“不打断”并不等于排队）
+	// 开场顺序照原版：logo 音 → 剧情录音（trailers/storyline.mp3，真人配音）→ 版权提示 → 等确认
+	sfx("sounds/logo.wav");
+	wait(900);
+	narrate("sounds/trailers/storyline.mp3", "");
 	say(T(intro_audio_text(), intro_audio_zh()) + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
 	wait_confirm();
 	main_menu();
