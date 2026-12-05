@@ -108,6 +108,7 @@ int g_bar_hover = -1;
 
 // ---- 兜底（触摸转鼠标）----
 uint64 t_last_raw = 0;
+bool raw_locked = false;   // 收到过原始触摸就永久不用鼠标兜底
 uint64 t_last_input = 0;
 bool p_down = false;
 bool p_used = false;
@@ -184,7 +185,7 @@ void panel_touch_hover(float x, float y, int slot) {
 			g_panel_hover = cell;
 			g_panel_finger = slot;
 		}
-	} else if (g_bar_active && y > 0.82f) {
+	} else if (g_bar_active && y > 0.78f) {
 		int c = tg_cell(4, 1, x, y);
 		if (c >= 0 && c != g_bar_hover) {
 			g_bar_hover = c;
@@ -224,7 +225,12 @@ void finger_finish(int slot, float x, float y, uint64 now) {
 		}
 		return;
 	}
-	if (g_bar_active && sy > 0.82f && maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
+	// 底部动作条：从底边往上滑 = 打开「更多」面板
+	if (g_bar_active && sy > 0.78f && maxd > TG_SWIPE_DIST && (y - sy) < 0.0f) {
+		g_bar_pick = 3;
+		return;
+	}
+	if (g_bar_active && sy > 0.78f && maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
 		int c = tg_cell(4, 1, x, y);
 		if (c >= 0) g_bar_pick = c;
 		return;
@@ -290,6 +296,7 @@ void session_finish(uint64 now) {
 void touch_mark_raw() {
 	t_last_raw = ticks();
 	t_last_input = t_last_raw;
+	raw_locked = true;      // 原始触摸可用 → 关掉鼠标兜底，避免同一次滑动被算两遍
 }
 
 void touch_down_id(int id, float x, float y, uint64 now) {
@@ -389,6 +396,22 @@ bool tg_evt_up(uint64 dev, const touch_finger &inout f) {
 }
 
 // ---- 丢事件复位 ----
+uint64 rep_next = 0;
+
+// 按住不放持续朝一个方向滑 = 连走（每个方向动作 180ms 一次）
+void touch_repeat() {
+	if (g_panel_active || g_bar_active) return;
+	int slot = -1;
+	for (int i = 0; i < 8; i++) if (f_active[i]) { slot = i; break; }
+	if (slot < 0) { rep_next = 0; return; }
+	if (f_maxd[slot] <= TG_SWIPE_DIST) { rep_next = 0; return; }
+	uint64 now = ticks();
+	if (now - f_start[slot] < 350) return;        // 先给一次“单步”，按住才连走
+	if (rep_next > 0 && now < rep_next) return;
+	rep_next = now + 180;
+	tg_push(TG_SWIPE, f_dir[slot]);
+}
+
 void touch_housekeep() {
 	uint64 now = ticks();
 	if (f_count > 0 && t_last_input > 0 && now - t_last_input > 1500) {
@@ -400,6 +423,7 @@ void touch_housekeep() {
 
 // ---- 兜底：SDL 把触摸转成鼠标事件时也能玩 ----
 void poll_pointer() {
+	if (raw_locked) return;   // 触摸已经能用，不要再叠加鼠标事件
 	int w = get_window_width();
 	int h = get_window_height();
 	if (w <= 0 || h <= 0) return;

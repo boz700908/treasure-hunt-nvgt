@@ -239,20 +239,23 @@ void report_bearings() {
 void report_inventory() {
 	// 原版 i.wav 开头就是 “inventory listing.”
 	say(T("inventory listing.", "物品清单。"), true);
-	string s = "You have ";
+	string en = "You have ";
+	string zh = "你有 ";
 	int n = 0;
 	for (int i = 0; i < 8; i++) {
 		if (g_weapons[i] == "") continue;
-		if (n > 0) s += ", ";
-		s += g_weapons[i] + ", " + g_ammo[i] + " rounds";
+		if (n > 0) { en += ", "; zh += "、"; }
+		en += weapon_name(i) + ", " + g_ammo[i] + " rounds";
+		zh += weapon_name(i) + " " + g_ammo[i] + " 发";
 		n++;
 	}
-	if (n == 0) s += "no weapons";
-	s += ".";
-	if (g_has_masterkey) s += " You have the master key.";
-	if (g_has_key) s += " You have the vault key.";
-	if (g_has_card) s += " You have the shutdown card.";
-	say_seq(s);
+	if (n == 0) { en += "no weapons"; zh += "没有武器"; }
+	en += ".";
+	zh += "。";
+	if (g_has_masterkey) { en += " You have the master key."; zh += "你有万能钥匙。"; }
+	if (g_has_key) { en += " You have the vault key."; zh += "你有金库钥匙。"; }
+	if (g_has_card) { en += " You have the shutdown card."; zh += "你有关机卡。"; }
+	say_seq(T(en, zh));
 }
 
 void report_ammo() {
@@ -846,7 +849,7 @@ void load_game(int slot = 1) {
 	}
 	if (load_from_text(file_get_contents(path))) {
 		sfx("sounds/click.wav");
-		say("Game loaded. " + status_text(), true);
+		say(T("Game loaded. " + status_text(), "存档已读取。" + status_text_zh()), true);
 	} else {
 		say("The save file is damaged.", true);
 	}
@@ -1838,7 +1841,8 @@ void play_game() {
 	g_quit = false;
 	g_dead = false;
 	music_play("sounds/background.wav", true);
-	say("Starting at X " + g_px + ", Y " + g_py + ", " + region_of(g_px, g_py) + ".", true);
+	say(T("Starting at X " + g_px + ", Y " + g_py + ", " + region_of(g_px, g_py) + ".",
+	      "起点 X " + g_px + "，Y " + g_py + "，" + region_of(g_px, g_py) + "。"), true);
 	g_step_timer.restart();
 	g_second_timer.restart();
 	g_bar_active = true;
@@ -1847,6 +1851,7 @@ void play_game() {
 		poll_pointer();
 		touch_housekeep();
 		tg_tick();
+		touch_repeat();
 		speech_tick();
 		tick_subtitle();
 		if (g_dead) break;
@@ -1907,7 +1912,7 @@ void main() {
 	music_play("sounds/menus.wav", true);
 	// 开场版权信息（原版是 13 秒合成语音 + “Press space or enter to continue”）
 	// **一次说完**：分成两句时后一句会把前一句掐掉（读屏的“不打断”并不等于排队）
-	say(intro_audio_text() + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
+	say(T(intro_audio_text(), intro_audio_zh()) + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
 	wait_confirm();
 	main_menu();
 	music_stop();
