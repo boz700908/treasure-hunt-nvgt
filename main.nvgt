@@ -81,6 +81,7 @@ bool g_in_water = false;
 int g_depth = 0;
 timer g_breath_timer;
 timer g_reflector_timer;
+bool g_battle_music = false;
 timer g_guard_timer;
 bool g_missile = false;
 int g_mx = 0;
@@ -1928,6 +1929,7 @@ void handle_one_gesture(int g, int d) {
 void play_game() {
 	g_quit = false;
 	g_dead = false;
+	g_battle_music = false;
 	music_play("sounds/background.wav", true);
 	say(T("Starting at X " + g_px + ", Y " + g_py + ", " + region_of(g_px, g_py) + ".",
 	      "起点 X " + g_px + "，Y " + g_py + "，" + region_of(g_px, g_py) + "。"), true);
@@ -1964,6 +1966,9 @@ void play_game() {
 			}
 		}
 		tick_machine();
+		// 原版：有守卫警戒时放 battle.wav，全部摆脱后回 background.wav
+		if (!g_battle_music && guards_alert_count() > 0) { g_battle_music = true; music_play("sounds/battle.wav", true); }
+		else if (g_battle_music && guards_alert_count() == 0) { g_battle_music = false; music_play("sounds/background.wav", true); }
 		if (g_guard_timer.has_elapsed(10)) {   // 原版 Timer1.Interval = frameTime = 10 ms
 			g_guard_timer.restart();
 			guards_tick();
