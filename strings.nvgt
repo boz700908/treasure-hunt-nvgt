@@ -7,11 +7,11 @@
 // 注意：speech.nvgt 由 main.nvgt 统一在最前面 include。
 
 void say(string text, bool interrupt = true) {
-	speak(tr(text), interrupt);
+	try { speak(tr(text), interrupt); } catch { }
 }
 
 void say_seq(string text) {
-	speak(tr(text), false);
+	try { speak(tr(text), false); } catch { }
 }
 
 // “<名字>，N 英尺。”

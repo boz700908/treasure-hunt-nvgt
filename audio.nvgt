@@ -1,75 +1,64 @@
-// audio.nvgt — 音效与背景音乐（保留原游戏 wav，朗读全部走屏幕阅读器，见 strings.nvgt）
+// audio.nvgt — 音效、背景音乐、真人录音播报
+//
+// 重要：本作**完全不使用 sound 对象**，所有声音（音效 / 音乐 / 真人录音）都走 sound_pool。
+// 原因：实测用 sound 对象播开场音频与循环背景音乐时，播完/循环一次后游戏会卡死；
+// 而 sound_pool 的槽位播完会自动回收，循环与暂停恢复也有现成接口。
 
 sound_pool@ g_sfx = null;
-sound@ g_music = null;
-sound@ g_foot_a = null;
-sound@ g_foot_b = null;
+int g_music_slot = -1;
 string g_music_name = "";
 int g_music_volume = -6;
 
 void audio_init() {
 	try {
-	if (@g_sfx == null) {
-		@g_sfx = sound_pool();
-		g_sfx.max_distance = 60;     // 60 格之外听不到
-		g_sfx.pan_step = 5;
-		g_sfx.volume_step = 2;
-		g_sfx.y_is_elevation = false; // 俯视地图：Y 是南北轴，不是高度
-	}
-	// 脚步预加载，走路时不必每次读盘
-	@g_foot_a = sound();
-	g_foot_a.load("sounds/footstep.wav");
-	@g_foot_b = sound();
-	g_foot_b.load("sounds/footstep2.wav");
+		if (@g_sfx == null) {
+			@g_sfx = sound_pool();
+			g_sfx.max_distance = 60;
+			g_sfx.pan_step = 5;
+			g_sfx.volume_step = 2;
+			g_sfx.y_is_elevation = false;   // 俯视地图：Y 是南北轴
+		}
 	} catch {
 		@g_sfx = null;
-		@g_foot_a = null;
-		@g_foot_b = null;
 	}
 }
 
-// 就地播放一个音效（脚步、开门、枪声等）
-void sfx(const string &in file, int volume = 0, int pitch = 100) {
+// 就地播放一个音效
+void sfx(const string &in wav, int volume = 0, int pitch = 100) {
 	if (@g_sfx == null) return;
-	try { g_sfx.play_stationary(file, false); } catch { }
+	try { g_sfx.play_stationary(wav, false); } catch { }
 }
 
-// 世界里某个坐标发出的声音（守卫脚步、雷区警报等）
-void sfx_at(const string &in file, float sx, float sy, int volume = 0) {
+// 世界里某个坐标发出的声音
+void sfx_at(const string &in wav, float sx, float sy, int volume = 0) {
 	if (@g_sfx == null) return;
-	try { g_sfx.play_2d(file, g_player_x, g_player_y, sx, sy, false); } catch { }
+	try { g_sfx.play_2d(wav, g_player_x, g_player_y, sx, sy, false); } catch { }
 }
 
+// 脚步：和音效一样走音效池，不再用 sound 对象
 void footstep(bool left_foot) {
-	sound@ s;
-	if (left_foot) @s = g_foot_a;
-	else @s = g_foot_b;
-	if (@s == null) return;
-	s.volume = -3;
-	try { s.play(); } catch { }
+	sfx(left_foot ? "sounds/footstep.wav" : "sounds/footstep2.wav");
 }
 
-void music_play(const string &in file, bool restart = false) {
-	if (file == g_music_name && !restart && @g_music != null && g_music.active) return;
+// ---- 背景音乐（循环，走音效池）----
+void music_play(const string &in wav, bool restart = false) {
+	if (@g_sfx == null) return;
+	if (wav == g_music_name && !restart && g_music_slot >= 0) return;
 	music_stop();
-	@g_music = sound();
-	bool loaded = false;
-	try { loaded = g_music.load(file); } catch { loaded = false; }
-	if (!loaded) {
-		@g_music = null;
-		return;
+	try {
+		g_music_slot = g_sfx.play_stationary_extended(wav, true, 0, 0.0f, float(g_music_volume), 0.0f, true);
+		g_music_name = wav;
+	} catch {
+		g_music_slot = -1;
+		g_music_name = "";
 	}
-	g_music.looping = true;
-	g_music.volume = g_music_volume;
-	g_music.play();
-	g_music_name = file;
 }
 
 void music_stop() {
-	if (@g_music != null) {
-		try { g_music.stop(); } catch { }
-		@g_music = null;
+	if (g_music_slot >= 0 && @g_sfx != null) {
+		try { g_sfx.destroy_sound(g_music_slot); } catch { }
 	}
+	g_music_slot = -1;
 	g_music_name = "";
 }
 
@@ -77,34 +66,32 @@ void music_volume(int delta) {
 	g_music_volume += delta;
 	if (g_music_volume > 0) g_music_volume = 0;
 	if (g_music_volume < -40) g_music_volume = -40;
-	if (@g_music != null) g_music.volume = g_music_volume;
+	if (g_music_slot >= 0 && @g_sfx != null)
+		try { g_sfx.update_sound_start_values(g_music_slot, 0.0f, float(g_music_volume), 0.0f); } catch { }
 }
 
-// ---- 真人录音（只有 r1..r17 是真人配音）播放；字幕与录音同时朗读 ----
-// 注意：不要用 sound 对象播报——之前用 sound 播 intro 时，播完游戏会卡死；
-// 这里和其它音效一样走 sound_pool 的 play_stationary，播完自然回收。
-void narrate(const string &in wav, const string &in subtitle) {
-	if (@g_sfx != null) {
-		try { g_sfx.play_stationary(wav, false); } catch { }
-	}
-	// 中文模式下字幕和录音同时开始，不能等录音播完
-	if (subtitle != "") speak(subtitle, false);
-}
-
-void tick_subtitle() {
-	// 保留接口：现在字幕与录音同时播，不需要排队
-}
-
-void narrate_stop() {
-}
-
-// Shift+PageUp / Shift+PageDown：静音 / 满音量（面板里也用）
 void music_mute() {
 	g_music_volume = -40;
-	if (@g_music != null) g_music.volume = g_music_volume;
+	if (g_music_slot >= 0 && @g_sfx != null)
+		try { g_sfx.update_sound_start_values(g_music_slot, 0.0f, -40.0f, 0.0f); } catch { }
 }
 
 void music_full() {
 	g_music_volume = 0;
-	if (@g_music != null) g_music.volume = g_music_volume;
+	if (g_music_slot >= 0 && @g_sfx != null)
+		try { g_sfx.update_sound_start_values(g_music_slot, 0.0f, 0.0f, 0.0f); } catch { }
+}
+
+// ---- 真人录音（只有 r1..r17 是真人配音）：播放录音 + 同时朗读字幕 ----
+void narrate(const string &in wav, const string &in subtitle) {
+	if (@g_sfx != null) {
+		try { g_sfx.play_stationary(wav, false); } catch { }
+	}
+	if (subtitle != "") speak(subtitle, false);
+}
+
+void tick_subtitle() {
+}
+
+void narrate_stop() {
 }

@@ -1894,8 +1894,14 @@ void main() {
 		exit();
 	}
 	music_play("sounds/menus.wav", true);
-	// 开场版权信息：原版这段是合成语音，本版直接由屏幕阅读器朗读
+	// 开场版权信息（原版是 13 秒合成语音 + “Press space or enter to continue”）
+	// 这里由屏幕阅读器一次念完，再等玩家确认，避免被菜单播报打断
 	say(intro_audio_text(), true);
+	say(T("Press space or enter to continue.", "按空格或回车继续。"), false);
+	g_pending_gesture = TG_NONE;
+	while (!key_pressed(KEY_SPACE) && !key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) &&
+	       g_pending_gesture == TG_NONE) wait(20);
+	g_pending_gesture = TG_NONE;
 	main_menu();
 	music_stop();
 }

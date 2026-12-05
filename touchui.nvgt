@@ -268,7 +268,7 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	int result = -1;
 	while (true) {
 		wait(20);
-		if (@g_touch != null) g_touch.monitor();
+		if (@g_touch != null) try { g_touch.monitor(); } catch { }
 		if (g_panel_swipe != 0) {
 			sel += g_panel_swipe;
 			g_panel_swipe = 0;

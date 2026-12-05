@@ -59,3 +59,13 @@ python3 tools/transcribe_audio.py     # 需要 faster-whisper（pip install fast
 ```
 
 脚本会把每个 wav 的 ASR 结果写成 TSV，便于和 `strings.nvgt` 里的文本对照。
+
+## 六、2026-12-05 第二次更正：合成语音范围与播放方式
+
+- `intro.wav`、`menu_*.wav`、`mnureg*.wav`、`narratives/n*`、`nums/*` 全部是 **2004 年合成语音**，
+  只有 `r1..r17.wav` 是真人（Philip Bennefall 录的剧情）。
+- 因此本版**只播放 r1..r17 的录音**；开场版权、声音教学、菜单、物体提示改由屏幕阅读器朗读。
+- 播放方式：**不用 `sound` 对象**，全部走 `sound_pool`（槽位播完自动回收）。
+  用 `sound` 播开场与循环音乐时，播完/循环一次后游戏会卡死——这是已修掉的 bug。
+- 开场顺序按原版：先念版权 → 再念「Press space or enter to continue」→ **等玩家确认**才进菜单，
+  保证提示不会被菜单播报打断（触屏点一下等同按空格）。
