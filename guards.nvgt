@@ -72,6 +72,15 @@ int guards_alert_count() {
 	return g_guard_alert;
 }
 
+// 守卫会自己开门（原版 chall.DoDoor）
+bool guard_open_door(int x, int y) {
+	int c = cell(x, y);
+	if (c != C_CLOSEDDOOR) return false;
+	set_cell(x, y, C_OPENDOOR);
+	sfx_at("sounds/opendoor.wav", float(x), float(y), 0);
+	return true;
+}
+
 bool guard_walkable(int x, int y) {
 	if (!in_bounds(x, y)) return false;
 	int c = cell(x, y);
@@ -313,10 +322,12 @@ void guard_patrol(int i) {
 	if (guard_rand(2) == 0) {
 		int nx = g_gx[i] + g_gdirx[i];
 		if (guard_walkable(nx, g_gy[i])) g_gx[i] = nx;
+		else if (guard_open_door(nx, g_gy[i])) { g_gx[i] = nx; }
 		else g_gdirx[i] = -g_gdirx[i];
 	} else {
 		int ny = g_gy[i] + g_gdiry[i];
 		if (guard_walkable(g_gx[i], ny)) g_gy[i] = ny;
+		else if (guard_open_door(g_gx[i], ny)) { g_gy[i] = ny; }
 		else g_gdiry[i] = -g_gdiry[i];
 	}
 	if (g_gx[i] != ox || g_gy[i] != oy) {
@@ -336,6 +347,9 @@ void guard_chase(int i) {
 	else if (d == 2) ny = g_py - 1;
 	else ny = g_py + 1;
 	if (guard_walkable(nx, ny)) {
+		g_gx[i] = nx;
+		g_gy[i] = ny;
+	} else if (guard_open_door(nx, ny)) {
 		g_gx[i] = nx;
 		g_gy[i] = ny;
 	}

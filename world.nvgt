@@ -8,6 +8,7 @@ const int MAP_W = 400;
 const int MAP_H = 400;
 
 const int C_EMPTY        = 0;
+const int C_HEALTH       = 4;   // 原版补给室补出来的回血包
 const int C_TREASURE     = 6;   // 金库（原 nvault）
 const int C_WALL         = 7;
 const int C_KEY          = 8;   // 装钥匙的箱子（原 nchest）

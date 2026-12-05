@@ -49,6 +49,8 @@ bool g_quit = false;
 bool g_dead = false;
 bool g_won = false;
 bool g_brutus_dead = false;
+bool g_escaping = false;          // 炸掉机器后要在 90 秒内逃回起点（原版 DoIfEscapingFromBomb）
+int g_escape_seconds = 0;
 
 array<string> g_weapons;
 array<int> g_ammo;
@@ -167,6 +169,8 @@ void new_game_state() {
 	g_dead = false;
 	g_won = false;
 	g_brutus_dead = false;
+	g_escaping = false;
+	g_escape_seconds = 0;
 	g_panel_done = false;
 	g_has_key = false;
 	g_has_card = false;
@@ -397,6 +401,12 @@ void enter_cell(int x, int y) {
 			sfx("sounds/explode.wav");
 			die("You stepped on a mine.");
 		}
+	} else if (c == C_HEALTH) {
+		set_cell(x, y, C_EMPTY);
+		g_health += 50;
+		if (g_health > g_max_health) g_health = g_max_health;
+		sfx("sounds/obtain.wav");
+		say(T("Health pack. Fifty health restored.", "回血包，恢复五十点生命。"), true);
 	} else if (c == C_WATER) {
 		if (!g_in_water) {
 			g_in_water = true;
@@ -769,7 +779,11 @@ void blow_machine() {
 	say("The explosion tears the cloning machine apart.", true);
 	radio(15);
 	radio(16);
-	win_game();
+	// 原版：炸完机器要逃回起点，超时会被埋在里面
+	g_escaping = true;
+	g_escape_seconds = 90;
+	say(T("The whole base is going up. Get back to your entry point within ninety seconds.",
+	      "整座基地要炸了。九十秒内回到你的进入点。"), true);
 }
 
 void destroy_mine_control() {
@@ -1379,16 +1393,36 @@ void tick_target_beep() {
 	}
 }
 
+// 逃生倒计时（原版 DoIfEscapingFromBomb / EBomb = 90）
+void tick_escape() {
+	if (!g_escaping) return;
+	if (!g_second_timer.has_elapsed(1000)) return;
+	g_second_timer.restart();
+	g_escape_seconds--;
+	if (g_escape_seconds == 60) say(T("Sixty seconds.", "六十秒。"), false);
+	if (g_escape_seconds == 30) say(T("Thirty seconds. Keep moving.", "三十秒，别停。"), false);
+	if (g_escape_seconds <= 0) {
+		g_escaping = false;
+		sfx("sounds/bigblast.wav");
+		die("The base comes down on top of you.");
+		return;
+	}
+	if (distance_to(START_X, START_Y) <= 2) {
+		g_escaping = false;
+		win_game();
+	}
+}
+
 // 原版：补给室会定期补货（46,180 那一带）
+// 原版 GenHealth：每 10 分钟在补给室（43..47 × 181..189）铺一批回血包，并播 r1 提示
 void tick_supply() {
-	if (!g_supply_timer.has_elapsed(120000)) return;
+	if (!g_supply_timer.has_elapsed(600000)) return;
 	g_supply_timer.restart();
-	if (distance_to(46, 180) > 4) return;
-	if (g_weapons[g_selected] == "") return;
-	g_ammo[g_selected] += 10;
-	sfx("sounds/obtain.wav");
-	say(T("The supply room has restocked. Ten more rounds for the " + weapon_name(g_selected) + ".",
-	      "补给室补货了，" + weapon_name(g_selected) + " 多了十发。"), true);
+	for (int x = 43; x <= 47; x++)
+		for (int y = 181; y <= 189; y++)
+			if (cell(x, y) == C_EMPTY) set_cell(x, y, C_HEALTH);
+	radio(1);
+	say(T("The supply room has been restocked.", "补给室已经补货。"), false);
 }
 
 // ---- Learn game sounds（原版菜单里的声音教学，用真人录音讲解 + 对应音效）----
@@ -1890,6 +1924,7 @@ void play_game() {
 		tick_breath();
 		tick_target_beep();
 		tick_supply();
+		tick_escape();
 		handle_touch_gestures();
 		if (g_bar_pick >= 0) {
 			int bar = g_bar_pick;

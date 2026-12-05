@@ -79,6 +79,7 @@ string feet_phrase(const string &in name, int d) {
 // ---- 格子里是什么 ----------------------------------------------------
 
 string obj_name(int c) {
+	if (c == C_HEALTH) return T("health", "回血包");
 	if (c == C_WALL) return T("wall", "墙");
 	if (c == C_WATER) return T("water", "水");
 	if (c == C_MINE) return T("mine", "地雷");
