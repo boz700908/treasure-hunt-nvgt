@@ -6,12 +6,63 @@
 //
 // 注意：speech.nvgt 由 main.nvgt 统一在最前面 include。
 
-void say(string text, bool interrupt = true) {
-	try { speak(tr(text), interrupt); } catch { }
+// ---- 朗读调度：按 /memories/tts-interrupt-rules.md 的规则 ----
+// R2 只有“这是对刚才那次按键的回答”才替换正在念的内容；
+// R3 其余（旁白、剧情字幕、分多条的状态播报）一律排队；
+// R6 同一段文字不重复入队。
+array<string> sq;
+string sq_current = "";
+uint64 sq_sent_at = 0;
+int sq_est = 0;
+const int SQ_LIMIT = 8;
+
+// 粗略估算朗读时长（只用于排队推进，不用于打断）
+int estimate_ms(const string &in text) {
+	int ms = int(text.length()) * 55 + 500;
+	if (ms < 700) ms = 700;
+	if (ms > 20000) ms = 20000;
+	return ms;
 }
 
+void sq_push(const string &in text) {
+	if (text == "") return;
+	if (text == sq_current) return;                     // R6
+	if (sq.length() > 0 && sq[sq.length() - 1] == text) return;
+	int limit = SQ_LIMIT;
+	try { if (total_keys_down() > 0) limit = 1; } catch { }   // R4：操作期只留最新一条
+	while (int(sq.length()) >= limit) sq.remove_at(0);
+	sq.insert_last(text);
+}
+
+// 每帧调用：把队列里的下一条送进读屏
+void speech_tick() {
+	if (sq.length() == 0) return;
+	if (sq_sent_at > 0 && ticks() - sq_sent_at < uint64(sq_est)) return;
+	string next = sq[0];
+	sq.remove_at(0);
+	sq_current = next;
+	sq_est = estimate_ms(next);
+	sq_sent_at = ticks();
+	try { speak(next, false); } catch { }
+}
+
+// interrupt=true：直接回答按键的那一句（清队 + 替换正在念的）
+void say(string text, bool interrupt = true) {
+	string t2 = tr(text);
+	if (interrupt) {
+		sq.resize(0);
+		sq_current = t2;
+		sq_est = estimate_ms(t2);
+		sq_sent_at = ticks();
+		try { speak(t2, true); } catch { }
+	} else {
+		sq_push(t2);
+	}
+}
+
+// interrupt=false：排队（旁白、剧情字幕、多条状态）
 void say_seq(string text) {
-	try { speak(tr(text), false); } catch { }
+	sq_push(tr(text));
 }
 
 // “<名字>，N 英尺。”

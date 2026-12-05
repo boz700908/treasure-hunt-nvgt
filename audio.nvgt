@@ -87,7 +87,7 @@ void narrate(const string &in wav, const string &in subtitle) {
 	if (@g_sfx != null) {
 		try { g_sfx.play_stationary(wav, false); } catch { }
 	}
-	if (subtitle != "") speak(subtitle, false);
+	if (subtitle != "") say_seq(subtitle);
 }
 
 void tick_subtitle() {

@@ -1,9 +1,11 @@
-// selftest_touch.nvgt — 无头验证手势识别（喂合成坐标）
+// selftest_touch.nvgt — 无头验证多指触摸识别（喂合成坐标，每根手指独立）
 void speak(string text, bool interrupt = true) {
 }
 void say(string text, bool interrupt = true) {
 }
 void say_seq(string text) {
+}
+void speech_tick() {
 }
 
 #include "world.nvgt"
@@ -21,110 +23,133 @@ void check(const string &in name, bool ok, const string &in detail = "") {
 }
 
 void resetg() {
-	g_pending_gesture = TG_NONE;
-	g_pending_dir = -1;
-	t_fingers = 0;
-	t_max_fingers = 0;
-	t_down = false;
-	t_last_tap_time = -1;
+	tg_clear();
+	for (int i = 0; i < 8; i++) f_active[i] = false;
+	f_count = 0;
+	s_max_fingers = 0;
+	s_taps = 0;
+	p_tap_time = -1;
+	g_panel_active = false;
+	g_bar_active = false;
+	g_panel_pick = -1;
+	g_panel_cancel = false;
+	g_panel_swipe = 0;
 }
 
 void main() {
-	// 单元格换算 3x4
-	check("cell 3x4 top-left", tg_cell(3, 4, 0.1f, 0.1f) == 0);
-	check("cell 3x4 bottom-right", tg_cell(3, 4, 0.9f, 0.9f) == 11);
-	check("cell 3x4 middle", tg_cell(3, 4, 0.5f, 0.5f) == 7);
+	// 格子换算 3x4
+	check("cell top-left", tg_cell(3, 4, 0.1f, 0.1f) == 0);
+	check("cell bottom-right", tg_cell(3, 4, 0.9f, 0.9f) == 11);
+	check("cell middle", tg_cell(3, 4, 0.5f, 0.5f) == 7);
 	check("cell out of range", tg_cell(3, 4, 1.4f, 0.5f) == -1);
 
 	// 单击
 	resetg();
-	touch_feed_down(0.5f, 0.5f, 1000);
-	touch_feed_up(0.5f, 0.5f, 1100);
-	check("tap", g_pending_gesture == TG_TAP, "" + g_pending_gesture);
+	touch_down_id(1, 0.5f, 0.5f, 1000);
+	touch_up_id(1, 0.5f, 0.5f, 1100);
+	int d = 0;
+	tg_flush_tap(1600);                       // 400ms 内没有第二下 → 单击
+	check("single tap", tg_pop(d) == TG_TAP, "" + d);
 
 	// 双击（两次点击间隔 200ms）
 	resetg();
-	touch_feed_down(0.5f, 0.5f, 2000);
-	touch_feed_up(0.5f, 0.5f, 2080);
-	touch_feed_down(0.5f, 0.5f, 2200);
-	touch_feed_up(0.5f, 0.5f, 2260);
-	check("double tap", g_pending_gesture == TG_DOUBLE && g_pending_dir == 1,
-	      "" + g_pending_gesture + "/" + g_pending_dir);
+	touch_down_id(1, 0.5f, 0.5f, 2000);
+	touch_up_id(1, 0.5f, 0.5f, 2080);
+	touch_down_id(1, 0.5f, 0.5f, 2200);
+	touch_up_id(1, 0.5f, 0.5f, 2260);
+	check("double tap", tg_pop(d) == TG_DOUBLE && d == 1, "" + d);
 
-	// 向北滑
+	// 单指北滑
 	resetg();
-	touch_feed_down(0.5f, 0.7f, 3000);
-	touch_feed_move(0.5f, 0.55f, 3100);
-	touch_feed_up(0.5f, 0.55f, 3400);
-	check("swipe north", g_pending_gesture == TG_SWIPE && g_pending_dir == DIR_N,
-	      "" + g_pending_gesture + "/" + g_pending_dir);
+	touch_down_id(1, 0.5f, 0.7f, 3000);
+	touch_move_id(1, 0.5f, 0.55f, 3100);
+	touch_up_id(1, 0.5f, 0.55f, 3400);
+	check("swipe north", tg_pop(d) == TG_SWIPE && d == DIR_N, "" + d);
 
-	// 向东滑
+	// 快速滑 = 扫描
 	resetg();
-	touch_feed_down(0.3f, 0.5f, 4000);
-	touch_feed_move(0.5f, 0.5f, 4100);
-	touch_feed_up(0.5f, 0.5f, 4400);
-	check("swipe east", g_pending_gesture == TG_SWIPE && g_pending_dir == DIR_E,
-	      "" + g_pending_gesture + "/" + g_pending_dir);
-
-	// 快速滑（flick）→ 扫描编码 20+方向
-	resetg();
-	touch_feed_down(0.5f, 0.8f, 5000);
-	touch_feed_move(0.5f, 0.5f, 5100);
-	touch_feed_up(0.5f, 0.5f, 5150);
-	check("flick north = scan", g_pending_gesture == TG_SWIPE && g_pending_dir == 20 + DIR_N,
-	      "" + g_pending_dir);
+	touch_down_id(1, 0.5f, 0.8f, 5000);
+	touch_move_id(1, 0.5f, 0.5f, 5100);
+	touch_up_id(1, 0.5f, 0.5f, 5150);
+	check("flick north = scan", tg_pop(d) == TG_SWIPE && d == 20 + DIR_N, "" + d);
 
 	// 长按
 	resetg();
-	touch_feed_down(0.5f, 0.5f, 6000);
-	touch_feed_up(0.5f, 0.5f, 6900);
-	check("long press", g_pending_gesture == TG_LONG, "" + g_pending_gesture);
+	touch_down_id(1, 0.5f, 0.5f, 6000);
+	touch_up_id(1, 0.5f, 0.5f, 6900);
+	check("long press", tg_pop(d) == TG_LONG, "" + d);
 
-	// 双指点击 → 菜单
+	// 双指同点 → 菜单
 	resetg();
-	touch_feed_down(0.4f, 0.5f, 7000);
-	touch_feed_down(0.6f, 0.5f, 7010);
-	touch_feed_up(0.4f, 0.5f, 7100);
-	touch_feed_up(0.6f, 0.5f, 7110);
-	check("two finger tap = menu", g_pending_gesture == TG_DOUBLE && g_pending_dir == 2,
-	      "" + g_pending_gesture + "/" + g_pending_dir);
+	touch_down_id(1, 0.4f, 0.5f, 7000);
+	touch_down_id(2, 0.6f, 0.5f, 7010);
+	touch_up_id(1, 0.4f, 0.5f, 7100);
+	touch_up_id(2, 0.6f, 0.5f, 7110);
+	check("two finger tap = menu", tg_pop(d) == TG_DOUBLE && d == 2, "" + d);
 
-	// 三指点击 → 信息面板
+	// 三指同点 → 信息
 	resetg();
-	touch_feed_down(0.3f, 0.5f, 8000);
-	touch_feed_down(0.5f, 0.5f, 8010);
-	touch_feed_down(0.7f, 0.5f, 8020);
-	touch_feed_up(0.3f, 0.5f, 8100);
-	touch_feed_up(0.5f, 0.5f, 8110);
-	touch_feed_up(0.7f, 0.5f, 8120);
-	check("three finger tap = info", g_pending_gesture == TG_DOUBLE && g_pending_dir == 3,
-	      "" + g_pending_gesture + "/" + g_pending_dir);
+	touch_down_id(1, 0.3f, 0.5f, 8000);
+	touch_down_id(2, 0.5f, 0.5f, 8010);
+	touch_down_id(3, 0.7f, 0.5f, 8020);
+	touch_up_id(1, 0.3f, 0.5f, 8100);
+	touch_up_id(2, 0.5f, 0.5f, 8110);
+	touch_up_id(3, 0.7f, 0.5f, 8120);
+	check("three finger tap = info", tg_pop(d) == TG_DOUBLE && d == 3, "" + d);
 
-	// 面板里：抬手选中格子
+	// 多指同时：一根向北滑、另一根向东滑 → 两个动作各一个
+	resetg();
+	touch_down_id(1, 0.5f, 0.70f, 9000);
+	touch_down_id(2, 0.20f, 0.30f, 9010);
+	touch_move_id(1, 0.5f, 0.60f, 9200);
+	touch_move_id(2, 0.30f, 0.30f, 9210);
+	touch_up_id(1, 0.5f, 0.60f, 9300);
+	touch_up_id(2, 0.30f, 0.30f, 9310);
+	int g1 = tg_pop(d);
+	int d1 = d;
+	int g2 = tg_pop(d);
+	int d2 = d;
+	check("simultaneous two swipes", g1 == TG_SWIPE && d1 == DIR_N && g2 == TG_SWIPE && d2 == DIR_E,
+	      "" + d1 + "/" + d2);
+	check("queue drained", tg_pending() == 0);
+
+	// 一指滑动 + 另一指点击 → 滑动立刻生效，点击按单指处理
+	resetg();
+	touch_down_id(1, 0.5f, 0.70f, 10000);
+	touch_down_id(2, 0.8f, 0.20f, 10310);
+	touch_move_id(1, 0.5f, 0.60f, 10200);
+	touch_up_id(1, 0.5f, 0.60f, 10300);
+	check("swipe fires while second finger still down", tg_pop(d) == TG_SWIPE && d == DIR_N, "" + d);
+	touch_up_id(2, 0.8f, 0.20f, 10410);
+	tg_flush_tap(11000);              // 混合手势里的点击 → 当单击
+	check("tap in mixed session fires as single tap", tg_pop(d) == TG_TAP, "" + d);
+
+	// 面板：按下选中格子、双指点击取消
 	resetg();
 	g_panel_active = true;
 	g_panel_cols = 3;
 	g_panel_rows = 4;
 	g_panel_count = 12;
 	g_panel_cancel_index = 11;
-	g_panel_pick = -1;
-	touch_feed_down(0.5f, 0.5f, 9000);
-	touch_feed_up(0.5f, 0.5f, 9050);
+	touch_down_id(1, 0.5f, 0.5f, 11000);
+	touch_up_id(1, 0.5f, 0.5f, 11050);
 	check("panel pick middle cell", g_panel_pick == 7, "" + g_panel_pick);
 	g_panel_pick = -1;
-	touch_feed_down(0.9f, 0.9f, 9100);
-	touch_feed_up(0.9f, 0.9f, 9150);
-	check("panel cancel cell 11", g_panel_pick == -1 && g_panel_cancel, "" + g_panel_pick);
+	touch_down_id(1, 0.2f, 0.2f, 11100);
+	touch_down_id(2, 0.8f, 0.2f, 11110);
+	touch_up_id(1, 0.2f, 0.2f, 11160);
+	touch_up_id(2, 0.8f, 0.2f, 11170);
+	check("panel two finger tap = back", g_panel_cancel, "" + g_panel_cancel);
 
-	// 面板里上下滑 = 换行
-	g_panel_cancel = false;
-	g_panel_swipe = 0;
-	touch_feed_down(0.5f, 0.7f, 9200);
-	touch_feed_move(0.5f, 0.4f, 9250);
-	touch_feed_up(0.5f, 0.4f, 9300);
-	check("panel swipe up = next", g_panel_swipe == 1, "" + g_panel_swipe);
-	g_panel_active = false;
+	// 丢事件复位：手指按着不动超过 1.5 秒
+	resetg();
+	touch_down_id(1, 0.5f, 0.5f, 12000);
+	t_last_input = ticks();                 // 刚有输入
+	touch_housekeep();
+	check("no reset before timeout", f_count == 1, "" + f_count);
+	t_last_input = ticks() - 4000;          // 4 秒没有新输入
+	touch_housekeep();
+	check("stale fingers reset", f_count == 0, "" + f_count);
 
 	file_put_contents("selftest_touch.txt", res);
 	exit();

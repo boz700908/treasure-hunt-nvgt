@@ -252,7 +252,7 @@ void report_inventory() {
 	if (g_has_masterkey) s += " You have the master key.";
 	if (g_has_key) s += " You have the vault key.";
 	if (g_has_card) s += " You have the shutdown card.";
-	say(s);
+	say_seq(s);
 }
 
 void report_ammo() {
@@ -351,7 +351,7 @@ void die(const string &in reason) {
 	sfx("sounds/lost.wav");
 	music_stop();
 	wait(1200);
-	say("You have died. Press enter to return to the main menu.", true);
+	say_seq("You have died. Press enter to return to the main menu.");
 	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_SPACE) && !key_pressed(KEY_ESCAPE)) wait(10);
 	g_quit = true;
 }
@@ -779,7 +779,7 @@ void destroy_mine_control() {
 	for (int y = 1; y <= MAP_H; y++)
 		for (int x = 1; x <= MAP_W; x++)
 			if (cell(x, y) == C_MINE) set_cell(x, y, C_WATER);
-	say("The mine field is gone. In its place is deep water. You will have to swim through it.", true);
+	say_seq("The mine field is gone. In its place is deep water. You will have to swim through it.");
 }
 
 // ---- 存档 ----
@@ -898,7 +898,7 @@ int choose_save_slot() {
 
 void show_help() {
 	say(help_text(), true);
-	say("Press enter to go back.", true);
+	say_seq("Press enter to go back.");
 	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) && !key_pressed(KEY_SPACE)) wait(10);
 }
 
@@ -1301,7 +1301,7 @@ void brutus_died() {
 		g_brutus_dead = true;
 		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
 		radio(15);
-		say("The cloning machine is still running. Blow it up.", true);
+		say_seq("The cloning machine is still running. Blow it up.");
 	}
 }
 
@@ -1424,8 +1424,8 @@ void learn_sounds() {
 
 void show_about() {
 	say(intro_audio_text(), true);
-	say(T("Treasure Hunt was written by Munawar Bijani in 2004. This NVGT rewrite keeps the original map, sounds and recorded voice lines, and replaces the synthesised narration with your screen reader. Licensed under the GPL version 3.",
-	      "寻宝行动由穆纳瓦·比贾尼于 2004 年编写。本 NVGT 重写版保留原版地图、音效与真人录音，把合成语音提示换成了屏幕阅读器。以 GPL 第三版授权。"), true);
+	say_seq(T("Treasure Hunt was written by Munawar Bijani in 2004. This NVGT rewrite keeps the original map, sounds and recorded voice lines, and replaces the synthesised narration with your screen reader. Licensed under the GPL version 3.",
+	      "寻宝行动由穆纳瓦·比贾尼于 2004 年编写。本 NVGT 重写版保留原版地图、音效与真人录音，把合成语音提示换成了屏幕阅读器。以 GPL 第三版授权。"));
 }
 
 // ---- 触屏：手势派发 ----
@@ -1757,10 +1757,14 @@ void bar_action(int c) {
 
 // 手势语义按模式分支
 void handle_touch_gestures() {
-	if (g_pending_gesture == TG_NONE) return;
-	int g = g_pending_gesture;
-	int d = g_pending_dir;
-	g_pending_gesture = TG_NONE;
+	while (tg_pending() > 0) {
+		int d = 0;
+		int g = tg_pop(d);
+		handle_one_gesture(g, d);
+	}
+}
+
+void handle_one_gesture(int g, int d) {
 
 	// 导弹模式
 	if (g_missile) {
@@ -1842,6 +1846,8 @@ void play_game() {
 		wait(5);
 		poll_pointer();
 		touch_housekeep();
+		tg_tick();
+		speech_tick();
 		tick_subtitle();
 		if (g_dead) break;
 		if (key_pressed(KEY_ESCAPE)) {
@@ -1900,9 +1906,8 @@ void main() {
 	}
 	music_play("sounds/menus.wav", true);
 	// 开场版权信息（原版是 13 秒合成语音 + “Press space or enter to continue”）
-	// 这里由屏幕阅读器一次念完，再等玩家确认，避免被菜单播报打断
-	say(intro_audio_text(), true);
-	say(T("Press space or enter to continue.", "按空格或回车继续。"), false);
+	// **一次说完**：分成两句时后一句会把前一句掐掉（读屏的“不打断”并不等于排队）
+	say(intro_audio_text() + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
 	wait_confirm();
 	main_menu();
 	music_stop();

@@ -1,13 +1,14 @@
-// touchui.nvgt — 安卓触屏：手势识别 + 触摸探索面板
+// touchui.nvgt — 安卓触屏：**多指独立**触摸 + 手势识别 + 触摸探索面板
 //
-//   * 手势层：单指滑动=走/游/转向，快速滑=望远镜扫描，单击=动作，双击=门，长按=上锁；
-//     双指左右滑=换武器，双指点击=菜单，三指点击=信息面板。
-//   * 面板层：自制“探索式触摸”——按到哪格播报哪格，抬手才激活；菜单、存档位、语言、
-//     信息面板、武器选择、底部动作条全部走它，所以不记手势也能玩完整局。
-//   * 手势识别是纯逻辑（touch_feed_down/move/up），可用合成坐标在无头环境自检。
-//
-// 说明：没有用 touch.nvgt 的 touch_keyboard_interface（它合成按键，而本作走路是按住方向键
-// 连续走的，合成键太短会丢步），这里自己识别后交给 main.nvgt 派发。
+// 多指模型：
+//   * 每根手指单独跟踪（位置、起点、位移、方向、按下时间），互不干扰；
+//   * 单指手势（点击 / 双击 / 长按 / 滑动 / 快速滑）在**该手指抬起时**立刻判定，
+//     所以两根手指可以同时各做一个动作；
+//   * 多指组合手势（双指点击=菜单、双指左右滑=换武器、三指点击=信息）等**最后一根手指抬起**时
+//     按“本次手势里最多同时按下几根手指”来判定；
+//   * 面板（菜单/信息/动作条）里：任何一根手指按下就播报它所在格子，抬起即选中；
+//     双指点击等于「返回」。
+//   * 键盘任何时候都能同时用（主循环每帧都在读 key_pressed/key_down）。
 
 #include "touch.nvgt"
 
@@ -24,19 +25,71 @@ const int TG_TAP_TIME = 300;
 const int TG_FLICK_TIME = 260;
 const int TG_LONG_TIME = 800;
 const int TG_DOUBLE_GAP = 400;
+const int TG_MAX_FINGERS = 8;
 
-touch_gesture_manager@ g_touch = null;
-bool g_touch_ready = false;
+// ---- 每根手指的状态（AngelScript 用 array<T>，不支持 C 风格定长数组）----
+array<bool> f_active(8);
+array<int> f_id(8);
+array<float> f_sx(8);
+array<float> f_sy(8);
+array<float> f_x(8);
+array<float> f_y(8);
+array<float> f_maxd(8);
+array<int> f_dir(8);
+array<uint64> f_start(8);
+int f_count = 0;
 
-bool t_down = false;
-float t_sx = 0, t_sy = 0, t_x = 0, t_y = 0, t_maxd = 0;
-uint64 t_started = 0;
-int t_dir = 0;
-int t_last_tap_time = -1;
-float t_last_tap_x = 0, t_last_tap_y = 0;
-int t_fingers = 0;
-int t_max_fingers = 0;
+// ---- 手势会话（一组同时按下的手指）----
+int s_max_fingers = 0;
+uint64 s_start = 0;
+float s_dx = 0;
+float s_dy = 0;
+bool s_all_tap = true;
+int s_taps = 0;
 
+// ---- 输出：手势队列（多指可以同时产出多个动作）----
+array<int> g_gq;
+array<int> g_gdq;
+
+void tg_push(int g, int d) {
+	if (g == TG_NONE) return;
+	g_gq.insert_last(g);
+	g_gdq.insert_last(d);
+}
+
+int tg_pending() {
+	return int(g_gq.length());
+}
+
+int tg_pop(int &out dir) {
+	if (g_gq.length() == 0) { dir = 0; return TG_NONE; }
+	int g = g_gq[0];
+	dir = g_gdq[0];
+	g_gq.remove_at(0);
+	g_gdq.remove_at(0);
+	return g;
+}
+
+// 单击延迟 400ms 派发：这段时间内没有第二下就当单击
+void tg_flush_tap(uint64 now) {
+	if (!tap_pending) return;
+	if (now - tap_time > uint64(TG_DOUBLE_GAP)) {
+		tap_pending = false;
+		tg_push(TG_TAP, 0);
+	}
+}
+
+void tg_tick() {
+	tg_flush_tap(ticks());
+}
+
+void tg_clear() {
+	g_gq.resize(0);
+	g_gdq.resize(0);
+	tap_pending = false;
+}
+
+// ---- 面板 ----
 bool g_panel_active = false;
 int g_panel_cols = 1;
 int g_panel_rows = 1;
@@ -44,20 +97,24 @@ int g_panel_count = 0;
 int g_panel_hover = -1;
 int g_panel_pick = -1;
 int g_panel_swipe = 0;
-int g_panel_cancel_index = -1;
 bool g_panel_cancel = false;
+int g_panel_cancel_index = -1;
+int g_panel_finger = -1;   // 面板当前被哪根手指“占着”（用来判断抬手）
 
+// ---- 底部动作条 ----
 bool g_bar_active = false;
 int g_bar_pick = -1;
-int t_bar_hover = -1;
+int g_bar_hover = -1;
 
-int g_pending_gesture = TG_NONE;
-
+// ---- 兜底（触摸转鼠标）----
 uint64 t_last_raw = 0;
 uint64 t_last_input = 0;
 bool p_down = false;
 bool p_used = false;
-int g_pending_dir = 0;
+int p_slot = -1;
+
+touch_gesture_manager@ g_touch = null;   // 保留变量，但刻意不创建（见 touch_init）
+bool g_touch_ready = false;
 
 float tg_nx(float v) {
 	if (v > 1.5f) {
@@ -91,23 +148,257 @@ int tg_cell(int cols, int rows, float x, float y) {
 	return r * cols + c;
 }
 
-// 原始触摸事件到达时记一笔（鼠标兜底用它去重）
+string bar_label(int c) {
+	if (c == 0) return T("Action", "动作");
+	if (c == 1) return T("Scan", "扫描");
+	if (c == 2) return T("Door", "门");
+	return T("More", "更多");
+}
+
+// ---- 手指槽位 ----
+int f_alloc(int id) {
+	for (int i = 0; i < TG_MAX_FINGERS; i++) if (!f_active[i]) return i;
+	return -1;
+}
+
+int f_find(int id) {
+	for (int i = 0; i < TG_MAX_FINGERS; i++) if (f_active[i] && f_id[i] == id) return i;
+	return -1;
+}
+
+int f_oldest() {
+	int best = -1;
+	uint64 t = 0;
+	for (int i = 0; i < TG_MAX_FINGERS; i++) {
+		if (!f_active[i]) continue;
+		if (best < 0 || f_start[i] < t) { best = i; t = f_start[i]; }
+	}
+	return best;
+}
+
+// ---- 面板：按下/移动就播报格子 ----
+void panel_touch_hover(float x, float y, int slot) {
+	if (g_panel_active) {
+		int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
+		if (cell >= 0 && cell < g_panel_count && cell != g_panel_hover) {
+			g_panel_hover = cell;
+			g_panel_finger = slot;
+		}
+	} else if (g_bar_active && y > 0.82f) {
+		int c = tg_cell(4, 1, x, y);
+		if (c >= 0 && c != g_bar_hover) {
+			g_bar_hover = c;
+			say(bar_label(c), true);
+		}
+	}
+}
+
+// ---- 一根手指抬起：处理面板选中 / 单指手势 ----
+void finger_finish(int slot, float x, float y, uint64 now) {
+	if (!f_active[slot]) return;
+	float sx = f_sx[slot];
+	float sy = f_sy[slot];
+	float maxd = f_maxd[slot];
+	int dir = f_dir[slot];
+	int elapsed = int(now - f_start[slot]);
+	f_active[slot] = false;
+	if (f_count > 0) f_count--;
+
+	// 面板 / 动作条
+	if (g_panel_active && s_max_fingers > 1) {   // 面板里多指 = 组合手势（双指返回）
+		s_taps++;
+		return;
+	}
+	if (g_panel_active) {
+		if (maxd > TG_SWIPE_DIST && abs(y - sy) > abs(x - sx)) {
+			if (y < sy) g_panel_swipe = 1;
+			else g_panel_swipe = -1;
+			return;
+		}
+		if (maxd <= TG_SWIPE_DIST) {
+			int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
+			if (cell >= 0 && cell < g_panel_count) {
+				if (cell == g_panel_cancel_index) g_panel_cancel = true;
+				else g_panel_pick = cell;
+			}
+		}
+		return;
+	}
+	if (g_bar_active && sy > 0.82f && maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
+		int c = tg_cell(4, 1, x, y);
+		if (c >= 0) g_bar_pick = c;
+		return;
+	}
+
+	// 滑动 / 快速滑 / 长按：立刻派发，多根手指可以同时各做各的
+	if (maxd > TG_SWIPE_DIST) {
+		s_all_tap = false;
+		if (maxd > TG_FLICK_DIST && elapsed < TG_FLICK_TIME) {
+			tg_push(TG_SWIPE, 20 + dir);   // 快速滑 = 望远镜扫描
+		} else {
+			tg_push(TG_SWIPE, dir);
+		}
+		return;
+	}
+	if (elapsed >= TG_LONG_TIME) {
+		s_all_tap = false;
+		tg_push(TG_LONG, 0);
+		return;
+	}
+	// 点击：先记下来，等这一组手指都抬起再按“几根手指”决定
+	if (elapsed < TG_TAP_TIME) {
+		s_taps++;
+		p_tap_x = x;
+		p_tap_y = y;
+	}
+}
+
+int p_tap_time = -1;
+bool tap_pending = false;
+uint64 tap_time = 0;
+float p_tap_x = 0;
+float p_tap_y = 0;
+
+// ---- 一组手指全部抬起：判定点击类手势（滑动/长按已经即时派发）----
+void session_finish(uint64 now) {
+	int n = s_max_fingers;
+	int taps = s_taps;
+	s_taps = 0;
+	s_max_fingers = 0;
+	if (taps <= 0) return;
+	if (s_all_tap && n >= 3) {                      // 三指及以上点击 = 信息面板
+		tg_push(TG_DOUBLE, 3);
+		return;
+	}
+	if (s_all_tap && n == 2) {        // 双指点击 = 菜单；面板里 = 返回
+		if (g_panel_active) g_panel_cancel = true;
+		else tg_push(TG_DOUBLE, 2);
+		return;
+	}
+	// 单指点击：判断双击
+	int cur = int(now);
+	if (tap_pending && cur - int(tap_time) <= TG_DOUBLE_GAP) {
+		tap_pending = false;              // 第二下 = 双击
+		tg_push(TG_DOUBLE, 1);
+	} else {
+		tap_pending = true;               // 先记着，等 tg_tick 到期再派发单击
+		tap_time = uint64(cur);
+	}
+}
+
+// ---- 输入入口（引擎事件 / 鼠标兜底 / 自检都走这里）----
 void touch_mark_raw() {
 	t_last_raw = ticks();
 	t_last_input = t_last_raw;
 }
 
-// 长时间没收到 UP（安卓上丢事件很常见）→ 复位手指计数，否则之后所有触摸都被当成“多余手指”吞掉
+void touch_down_id(int id, float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	t_last_input = now;
+	if (f_count == 0) {          // 新手势会话
+		s_max_fingers = 0;
+		s_start = now;
+		s_dx = 0;
+		s_dy = 0;
+		s_all_tap = true;
+		s_taps = 0;
+	}
+	int slot = f_find(id);
+	if (slot < 0) slot = f_alloc(id);
+	if (slot < 0) slot = f_oldest();
+	if (slot < 0) return;
+	f_active[slot] = true;
+	f_id[slot] = id;
+	f_sx[slot] = x;
+	f_sy[slot] = y;
+	f_x[slot] = x;
+	f_y[slot] = y;
+	f_maxd[slot] = 0;
+	f_dir[slot] = DIR_N;
+	f_start[slot] = now;
+	f_count++;
+	if (f_count > s_max_fingers) s_max_fingers = f_count;
+	panel_touch_hover(x, y, slot);
+}
+
+void touch_move_id(int id, float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	t_last_input = now;
+	int slot = f_find(id);
+	if (slot < 0) return;
+	float dx = x - f_sx[slot];
+	float dy = y - f_sy[slot];
+	f_x[slot] = x;
+	f_y[slot] = y;
+	float d = sqrt(dx * dx + dy * dy);
+	if (d > f_maxd[slot]) {
+		f_maxd[slot] = d;
+		f_dir[slot] = tg_dir_of(dx, dy);
+	}
+	panel_touch_hover(x, y, slot);
+}
+
+void touch_up_id(int id, float x, float y, uint64 now) {
+	x = tg_nx(x);
+	y = tg_ny(y);
+	t_last_input = now;
+	int slot = f_find(id);
+	if (slot < 0) return;
+	f_x[slot] = x;
+	f_y[slot] = y;
+	finger_finish(slot, x, y, now);
+	if (f_count == 0) session_finish(now);
+}
+
+// 自检用：不指定 id，按顺序分配/释放（先按下的先抬起）
+void touch_feed_down(float x, float y, uint64 now) {
+	touch_down_id(f_count, x, y, now);
+}
+
+void touch_feed_move(float x, float y, uint64 now) {
+	int slot = f_oldest();
+	if (slot < 0) return;
+	touch_move_id(f_id[slot], x, y, now);
+}
+
+void touch_feed_up(float x, float y, uint64 now) {
+	int slot = f_oldest();
+	if (slot < 0) return;
+	touch_up_id(f_id[slot], x, y, now);
+}
+
+// ---- 引擎事件 ----
+bool tg_evt_down(uint64 dev, const touch_finger &inout f) {
+	touch_mark_raw();
+	touch_down_id(int(f.id), f.x, f.y, ticks());
+	return true;
+}
+
+bool tg_evt_move(uint64 dev, const touch_finger &inout f, float dx, float dy) {
+	touch_mark_raw();
+	touch_move_id(int(f.id), f.x, f.y, ticks());
+	return true;
+}
+
+bool tg_evt_up(uint64 dev, const touch_finger &inout f) {
+	touch_mark_raw();
+	touch_up_id(int(f.id), f.x, f.y, ticks());
+	return true;
+}
+
+// ---- 丢事件复位 ----
 void touch_housekeep() {
 	uint64 now = ticks();
-	if ((t_fingers > 0 || t_down) && t_last_input > 0 && now - t_last_input > 1500) {
-		t_fingers = 0;
-		t_max_fingers = 0;
-		t_down = false;
+	if (f_count > 0 && t_last_input > 0 && now - t_last_input > 1500) {
+		for (int i = 0; i < TG_MAX_FINGERS; i++) f_active[i] = false;
+		f_count = 0;
+		s_max_fingers = 0;
 	}
 }
 
-// 鼠标/触摸转鼠标 兜底：把按下-移动-抬起翻译成同一套手势逻辑
+// ---- 兜底：SDL 把触摸转成鼠标事件时也能玩 ----
 void poll_pointer() {
 	int w = get_window_width();
 	int h = get_window_height();
@@ -121,211 +412,56 @@ void poll_pointer() {
 	if (ny < 0) ny = 0;
 	if (ny > 1) ny = 1;
 	uint64 now = ticks();
-	bool trust_mouse = (t_last_raw == 0 || now - t_last_raw > 300);
+	bool trust = (t_last_raw == 0 || now - t_last_raw > 300);
+	int mid = 900;   // 鼠标当一根固定 id 的手指
 	if (isdown && !p_down) {
-		p_used = trust_mouse;
-		if (p_used) { t_last_input = now; touch_feed_down(nx, ny, now); }
+		p_used = trust;
+		if (p_used) { t_last_input = now; touch_down_id(mid, nx, ny, now); }
 	} else if (isdown && p_down) {
-		if (p_used) { t_last_input = now; touch_feed_move(nx, ny, now); }
+		if (p_used) { t_last_input = now; touch_move_id(mid, nx, ny, now); }
 	} else if (!isdown && p_down) {
-		if (p_used) { t_last_input = now; touch_feed_up(nx, ny, now); }
+		if (p_used) { t_last_input = now; touch_up_id(mid, nx, ny, now); }
 		p_used = false;
 	}
 	p_down = isdown;
 }
 
-// 输入诊断：面板里可以播报，方便排查“触摸没反应”
-string input_diag() {
-	int devs = -1;
-	try { devs = int(get_touch_devices().length()); } catch { devs = -1; }
-	bool mouse = false;
-	try { mouse = MOUSE_AVAILABLE; } catch { }
-	string s = "touch devices: " + devs + ", ";
-	s += (t_last_raw > 0 ? "raw touch seen, " : "no raw touch yet, ");
-	s += (mouse ? "mouse available, " : "no mouse, ");
-	s += "pointer fallback " + (p_used ? "active" : "idle");
-	return s;
-}
-
-// 等玩家按一下（开场用）
-void wait_confirm() {
-	g_pending_gesture = TG_NONE;
-	while (!key_pressed(KEY_SPACE) && !key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) &&
-	       g_pending_gesture == TG_NONE) {
-		wait(20);
-		poll_pointer();
-		touch_housekeep();
-	}
-	g_pending_gesture = TG_NONE;
-}
-
-void touch_feed_down(float x, float y, uint64 now) {
-	x = tg_nx(x);
-	y = tg_ny(y);
-	t_fingers++;
-	if (t_fingers > t_max_fingers) t_max_fingers = t_fingers;
-	if (t_fingers == 1) {
-		t_down = true;
-		t_sx = x;
-		t_sy = y;
-		t_x = x;
-		t_y = y;
-		t_maxd = 0;
-		t_started = now;
-		t_dir = DIR_N;
-	}
-	if (g_panel_active) {
-		int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
-		if (cell >= 0 && cell < g_panel_count) g_panel_hover = cell;
-	} else if (g_bar_active && y > 0.82f) {
-		int c = tg_cell(4, 1, x, y);
-		if (c >= 0 && c != t_bar_hover) {
-			t_bar_hover = c;
-			say(bar_label(c), true);
-		}
-	}
-}
-
-string bar_label(int c) {
-	if (c == 0) return T("Action", "动作");
-	if (c == 1) return T("Scan", "扫描");
-	if (c == 2) return T("Door", "门");
-	return T("More", "更多");
-}
-
-void touch_feed_move(float x, float y, uint64 now) {
-	x = tg_nx(x);
-	y = tg_ny(y);
-	if (!t_down) return;
-	float dx = x - t_sx;
-	float dy = y - t_sy;
-	t_x = x;
-	t_y = y;
-	float d = sqrt(dx * dx + dy * dy);
-	if (d > t_maxd) {
-		t_maxd = d;
-		t_dir = tg_dir_of(dx, dy);
-	}
-	if (g_panel_active) {
-		int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
-		if (cell >= 0 && cell < g_panel_count) g_panel_hover = cell;
-	} else if (g_bar_active && y > 0.82f) {
-		int c = tg_cell(4, 1, x, y);
-		if (c >= 0 && c != t_bar_hover) {
-			t_bar_hover = c;
-			say(bar_label(c), true);
-		}
-	}
-}
-
-void touch_feed_up(float x, float y, uint64 now) {
-	x = tg_nx(x);
-	y = tg_ny(y);
-	if (t_fingers > 0) t_fingers--;
-	// 多指时，等最后一根手指抬起才判定，避免中途误判
-	if (t_fingers > 0) return;
-	int elapsed = int(now - t_started);
-	int fingers = t_max_fingers;
-
-	if (g_panel_active) {
-		if (t_maxd > TG_SWIPE_DIST && abs(t_y - t_sy) > abs(t_x - t_sx)) {
-			if (t_y < t_sy) g_panel_swipe = 1;
-			else g_panel_swipe = -1;
-		} else if (t_maxd <= TG_SWIPE_DIST) {
-			int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
-			if (cell >= 0 && cell < g_panel_count) {
-				if (cell == g_panel_cancel_index) g_panel_cancel = true;
-				else g_panel_pick = cell;
-			}
-		}
-		t_down = false;
-		t_max_fingers = 0;
-		return;
-	}
-
-	// 底部动作条：点一下执行
-	if (g_bar_active && t_sy > 0.82f && t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
-		int c = tg_cell(4, 1, x, y);
-		if (c >= 0) g_bar_pick = c;
-		t_down = false;
-		t_max_fingers = 0;
-		return;
-	}
-
-	if (fingers >= 3) {
-		if (t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
-			g_pending_gesture = TG_DOUBLE;
-			g_pending_dir = 3;
-		}
-	} else if (fingers == 2) {
-		if (t_maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
-			g_pending_gesture = TG_DOUBLE;
-			g_pending_dir = 2;
-		} else if (t_maxd > TG_SWIPE_DIST && abs(t_x - t_sx) > abs(t_y - t_sy)) {
-			g_pending_gesture = TG_SWIPE;
-			if (t_x > t_sx) g_pending_dir = 11;
-			else g_pending_dir = 10;
-		}
-	} else if (t_maxd > TG_SWIPE_DIST) {
-		if (t_maxd > TG_FLICK_DIST && elapsed < TG_FLICK_TIME) {
-			g_pending_gesture = TG_SWIPE;
-			g_pending_dir = 20 + t_dir;
-		} else {
-			g_pending_gesture = TG_SWIPE;
-			g_pending_dir = t_dir;
-		}
-	} else if (elapsed >= TG_LONG_TIME) {
-		g_pending_gesture = TG_LONG;
-		g_pending_dir = 0;
-	} else if (elapsed < TG_TAP_TIME) {
-		int cur = int(now);
-		if (t_last_tap_time > 0 && cur - t_last_tap_time <= TG_DOUBLE_GAP &&
-		    abs(x - t_last_tap_x) < 0.2f && abs(y - t_last_tap_y) < 0.2f) {
-			g_pending_gesture = TG_DOUBLE;
-			g_pending_dir = 1;
-			t_last_tap_time = -1;
-		} else {
-			g_pending_gesture = TG_TAP;
-			g_pending_dir = 0;
-			t_last_tap_time = cur;
-			t_last_tap_x = x;
-			t_last_tap_y = y;
-		}
-	}
-	t_down = false;
-	t_max_fingers = 0;
-}
-
-bool tg_evt_down(uint64 dev, const touch_finger &inout f) {
-	touch_mark_raw();
-	touch_feed_down(f.x, f.y, ticks());
-	return true;
-}
-
-bool tg_evt_move(uint64 dev, const touch_finger &inout f, float dx, float dy) {
-	touch_mark_raw();
-	touch_feed_move(f.x, f.y, ticks());
-	return true;
-}
-
-bool tg_evt_up(uint64 dev, const touch_finger &inout f) {
-	touch_mark_raw();
-	touch_feed_up(f.x, f.y, ticks());
-	return true;
-}
-
 void touch_init() {
-	// 注意：这里刻意**不创建 touch_gesture_manager**。
-	// 它的构造函数会设 SDL_TOUCH_MOUSE_EVENTS=0 / SDL_MOUSE_TOUCH_EVENTS=0，
-	// 那样一旦原始触摸事件在某些机型上没送到，就彻底没有输入了。
-	// 我们自己做手势识别，同时保留 SDL 把触摸转成鼠标事件这条路（poll_pointer 兜底）。
+	// 刻意不创建 touch_gesture_manager：它的构造函数会关掉 SDL 的“触摸转鼠标”，
+	// 那样一旦原始触摸事件某些机型不到，就彻底没有输入了。这里自己做识别。
 	try { on_touch_finger_down += tg_evt_down; } catch { }
 	try { on_touch_finger_move += tg_evt_move; } catch { }
 	try { on_touch_finger_up += tg_evt_up; } catch { }
 	g_touch_ready = true;
 }
 
-// 面板选择：触摸（探索/滑动）+ 键盘都能用；最后一格（单列时）当“返回”
+string input_diag() {
+	int devs = -1;
+	try { devs = int(get_touch_devices().length()); } catch { devs = -1; }
+	bool mouse = false;
+	try { mouse = MOUSE_AVAILABLE; } catch { }
+	string s = T("touch devices: " + devs, "触摸设备：" + devs) + ", ";
+	s += (t_last_raw > 0 ? T("raw touch seen", "收到过原始触摸") : T("no raw touch yet", "还没收到原始触摸")) + ", ";
+	s += (mouse ? T("mouse available", "鼠标可用") : T("no mouse", "无鼠标")) + ", ";
+	s += T("fingers down: " + f_count, "当前手指：" + f_count);
+	return s;
+}
+
+// ---- 等玩家确认（开场用，键盘或触摸都行）----
+void wait_confirm() {
+	tg_clear();
+	while (!key_pressed(KEY_SPACE) && !key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) &&
+	       tg_pending() == 0) {
+		wait(20);
+		poll_pointer();
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+	}
+	tg_clear();
+}
+
+// ---- 面板选择（触摸 + 键盘）----
 int touch_select(const string &in title, array<string> &in items, int cols = 1, int cancel_index = -1) {
 	if (items.length() == 0) return -1;
 	if (cols < 1) cols = 1;
@@ -333,8 +469,6 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	if (rows < 1) rows = 1;
 	int sel = 0;
 	say(title + ". " + items[0], true);
-	uint64 idle_since = ticks();
-	bool hint_given = false;
 	g_panel_cols = cols;
 	g_panel_rows = rows;
 	g_panel_count = int(items.length());
@@ -343,19 +477,28 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	g_panel_swipe = 0;
 	g_panel_cancel = false;
 	g_panel_cancel_index = cancel_index;
+	g_panel_finger = -1;
 	g_panel_active = true;
 	int result = -1;
+	uint64 idle_since = ticks();
+	bool hint_given = false;
 	while (true) {
 		wait(20);
 		poll_pointer();
 		touch_housekeep();
-		if (@g_touch != null) try { g_touch.monitor(); } catch { }
+		tg_tick();
+		speech_tick();
+		if (!hint_given && ticks() - idle_since > 8000) {
+			hint_given = true;
+			say(T("Waiting for input. Press enter, or tap the screen.", "等待输入。按回车，或者在屏幕上点一下。"), false);
+		}
 		if (g_panel_swipe != 0) {
 			sel += g_panel_swipe;
 			g_panel_swipe = 0;
 			if (sel < 0) sel = int(items.length()) - 1;
 			if (sel >= int(items.length())) sel = 0;
 			say(items[sel], true);
+			idle_since = ticks();
 		}
 		if (g_panel_hover >= 0) {
 			if (g_panel_hover != sel && g_panel_hover < int(items.length())) {
@@ -363,6 +506,7 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 				say(items[sel], true);
 			}
 			g_panel_hover = -1;
+			idle_since = ticks();
 		}
 		if (g_panel_pick >= 0) {
 			result = g_panel_pick;
@@ -374,18 +518,16 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 			result = -1;
 			break;
 		}
-		if (!hint_given && ticks() - idle_since > 8000) {
-			hint_given = true;
-			say(T("Waiting for input. Press enter, or tap the screen.", "等待输入。按回车，或者在屏幕上点一下。"), false);
-		}
 		if (key_pressed(KEY_UP) || key_pressed(KEY_LEFT)) {
 			sel--;
 			if (sel < 0) sel = int(items.length()) - 1;
 			say(items[sel], true);
+			idle_since = ticks();
 		} else if (key_pressed(KEY_DOWN) || key_pressed(KEY_RIGHT)) {
 			sel++;
 			if (sel >= int(items.length())) sel = 0;
 			say(items[sel], true);
+			idle_since = ticks();
 		} else if (key_pressed(KEY_RETURN) || key_pressed(KEY_SPACE)) {
 			result = sel;
 			break;
@@ -395,5 +537,6 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 		}
 	}
 	g_panel_active = false;
+	g_panel_finger = -1;
 	return result;
 }
