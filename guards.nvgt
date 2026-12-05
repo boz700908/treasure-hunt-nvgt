@@ -193,7 +193,7 @@ void guard_sound_at(const string &in file, int i, int volume) {
 }
 
 void guard_shoot(int i) {
-	guard_sound_at("sounds/challgun.wav", i, 0);
+	guard_sound_at(g_gtype[i] == GTYPE_BRUTUS ? "sounds/challgunl.wav" : "sounds/challgun.wav", i, 0);
 	int dmg = 1 + guard_rand(50);
 	if (g_gtype[i] == GTYPE_BRUTUS) dmg = 1 + guard_rand(150);
 	player_hurt(dmg);
@@ -232,7 +232,7 @@ void guard_hurt(int i, int dmg) {
 		guard_dies(i);
 		return;
 	}
-	guard_sound_at("sounds/challgrunt.wav", i, 0);
+	guard_sound_at(g_gtype[i] == GTYPE_BRUTUS ? "sounds/challgruntl.wav" : "sounds/challgrunt.wav", i, 0);
 }
 
 void guards_poison_at(int x, int y, int turns) {

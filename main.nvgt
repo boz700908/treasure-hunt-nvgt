@@ -351,7 +351,7 @@ void die(const string &in reason) {
 	if (g_dead) return;
 	g_dead = true;
 	say(reason, true);
-	sfx("sounds/lost.wav");
+	sfx("sounds/chardie.wav");
 	music_stop();
 	wait(1200);
 	say_seq("You have died. Press enter to return to the main menu.");
@@ -706,7 +706,7 @@ void use_weapon() {
 		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(5));
 		else say("The shot hits nothing.", false);
 	} else if (g_selected == 1) {
-		sfx("sounds/swingsword.wav");
+		sfx("sounds/sword.wav");
 		if (guards_at(g_px, g_py, gi)) {
 			if (guard_rand(2) == 0) {
 				guards_hurt_at(g_px, g_py, 5 + guard_rand(6));
@@ -1108,7 +1108,10 @@ void missile_explode(int x, int y) {
 	g_missile = false;
 	sfx_at("sounds/explode.wav", float(x), float(y));
 	guards_hurt_radius(x, y, 1, 50);
-	if (cell(x, y) == C_WALL) set_cell(x, y, C_PASSAGE);
+	if (cell(x, y) == C_WALL) {
+		set_cell(x, y, C_PASSAGE);
+		sfx("sounds/destroywall.wav");
+	}
 	say(T("The missile explodes.", "导弹爆炸了。"), true);
 }
 
@@ -1284,7 +1287,7 @@ void start_brutus_fight() {
 	guards_brutus_spawn(7000);   // 原版 0x1B58
 	radio(13);
 	radio(14);
-	narrate("sounds/talk2brutus.wav", "");   // 原版 TalkToBrutusSound
+	narrate("sounds/talk2brutus.wav", g_lang == 1 ? brutus_line_zh(5) : "");   // 原版 TalkToBrutusSound
 	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
 }
 
@@ -1292,18 +1295,20 @@ void brutus_died() {
 	g_points += 500;
 	if (g_brutus_stage == 1) {
 		g_brutus_stage = 2;
+		narrate("sounds/brutus2.wav", g_lang == 1 ? brutus_line_zh(2) : "");
 		say("Brutus goes down. Something behind him moves. He is up again, and faster.", true);
 		wait(900);
 		guards_brutus_spawn(7000);
 	} else if (g_brutus_stage == 2) {
 		g_brutus_stage = 3;
+		narrate("sounds/brutus3.wav", g_lang == 1 ? brutus_line_zh(3) : "");
 		say("Brutus falls a second time. Something small and metal skitters across the floor.", true);
 		wait(900);
 		guards_brutus_spawn(7500);  // 原版 0x1D4C
 	} else if (g_brutus_stage == 3) {
 		g_brutus_stage = 4;
 		g_brutus_dead = true;
-		narrate("sounds/brutusdietalk.wav", "");   // 原版 KillBrutusSound
+		narrate("sounds/brutusdietalk.wav", g_lang == 1 ? brutus_line_zh(6) : "");   // 原版 KillBrutusSound
 		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
 		radio(15);
 		say_seq("The cloning machine is still running. Blow it up.");
@@ -1915,7 +1920,7 @@ void main() {
 	// 开场顺序照原版：logo 音 → 剧情录音（trailers/storyline.mp3，真人配音）→ 版权提示 → 等确认
 	sfx("sounds/logo.wav");
 	wait(900);
-	narrate("sounds/trailers/storyline.mp3", "");
+	narrate("sounds/trailers/storyline.mp3", g_lang == 1 ? story_zh() : "");
 	say(T(intro_audio_text(), intro_audio_zh()) + " " + T("Press space or enter to continue.", "按空格或回车继续。"), true);
 	wait_confirm();
 	main_menu();
