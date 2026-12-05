@@ -34,6 +34,8 @@ array<int> g_gdirx;
 array<int> g_gdiry;
 array<int> g_gunseen;
 array<int> g_gpoison;
+array<int> g_glkx;
+array<int> g_glky;
 int g_guard_count = 0;
 int g_guard_alert = 0;
 int g_detect_range = 1;
@@ -95,6 +97,8 @@ void guards_reset() {
 	g_gdiry.resize(GUARD_MAX);
 	g_gunseen.resize(GUARD_MAX);
 	g_gpoison.resize(GUARD_MAX);
+	g_glkx.resize(GUARD_MAX);
+	g_glky.resize(GUARD_MAX);
 	for (int i = 0; i < GUARD_MAX; i++) {
 		g_gx[i] = 0;
 		g_gy[i] = 0;
@@ -109,6 +113,8 @@ void guards_reset() {
 		g_gdiry[i] = 1;
 		g_gunseen[i] = 0;
 		g_gpoison[i] = 0;
+		g_glkx[i] = -1;
+		g_glky[i] = -1;
 	}
 	g_guard_count = 0;
 	g_guard_alert = 0;
@@ -289,6 +295,21 @@ void guard_patrol(int i) {
 	// 原版 Move：沿 X/Y 轴来回走，撞到障碍就反向
 	int ox = g_gx[i];
 	int oy = g_gy[i];
+	// 难度 4（不可能）：会主动搜走廊，朝最后发现玩家的位置摸过去
+	if (g_guard_difficulty >= 4 && g_glkx[i] >= 1) {
+		int dx = g_glkx[i] - g_gx[i];
+		int dy = g_glky[i] - g_gy[i];
+		if (dx == 0 && dy == 0) { g_glkx[i] = -1; g_glky[i] = -1; return; }
+		if (guard_abs(dx) >= guard_abs(dy)) {
+			int nx = g_gx[i] + (dx > 0 ? 1 : -1);
+			if (guard_walkable(nx, g_gy[i])) { g_gx[i] = nx; return; }
+			g_gdirx[i] = -g_gdirx[i];
+		} else {
+			int ny = g_gy[i] + (dy > 0 ? 1 : -1);
+			if (guard_walkable(g_gx[i], ny)) { g_gy[i] = ny; return; }
+			g_gdiry[i] = -g_gdiry[i];
+		}
+	}
 	if (guard_rand(2) == 0) {
 		int nx = g_gx[i] + g_gdirx[i];
 		if (guard_walkable(nx, g_gy[i])) g_gx[i] = nx;
@@ -340,6 +361,10 @@ void guards_tick() {
 		int dy = guard_abs(g_gy[i] - g_py);
 		// 原版 ScanForChar：玩家潜到 10 英尺以下守卫就看不见
 		bool aware = dx <= g_detect_range && dy <= g_detect_range && player_depth() < 10;
+		if (aware) {
+			g_glkx[i] = g_px;
+			g_glky[i] = g_py;
+		}
 
 		if (aware && g_gstate[i] == GSTATE_IDLE) {
 			guard_spots_player(i);
