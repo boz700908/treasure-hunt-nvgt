@@ -63,3 +63,52 @@
 
 - 游戏内各个面板（F1–F6）是本版新增的无障碍入口，原版没有对应流程，属于设计差异
 - 原版有「更新检查」阶段（`isUpdating()`），本版没有自动更新，直接跳过
+
+## 阶段五：游戏内每帧顺序（对照 OMove_Tick / EMove_Tick）
+
+原版 `updateFrame()` 每帧：`performActions()` → （未暂停时）`OMove_Tick()` → 按难度间隔跑 `EMove_Tick()`。
+
+`OMove_Tick()` 内部顺序：SetC → DoIfInWater → RemoteControlMissile → EndReflector → TooCloseToMachine →
+DoIfEscapingFromBomb → CountdownMachine → GenHealth → TargetBeep → TSSRooms → FindPassage → EndControl →
+ProjectControl → ProjectNeedle → StartMusic。
+
+本版 `play_game()` 现在按同样顺序排列（先玩家后守卫）：
+
+```
+tick_breath            （DoIfInWater）
+导弹推进                （RemoteControlMissile，在输入分支）
+EndReflector           （30 秒到期）
+tick_too_close_to_machine
+tick_escape
+tick_machine           （CountdownMachine）
+tick_supply            （GenHealth）
+tick_target_beep
+tick_rooms             （TSSRooms）
+tick_passage_cues      （FindPassage）
+tick_control           （EndControl）
+音乐切换                （StartMusic）
+guards_tick            （EMove_Tick，间隔 1000/600/400/100 ms 按难度）
+```
+
+顺带修掉：**反射罩到期**这段原来写了两遍（一处在循环尾、一处新增），已删重复；**水下自动下沉**
+原来是我随手写的「25% 概率」，按原版改成「连续两秒没动就沉一层」。
+
+## 阶段六：主要事件链（端到端）
+
+| 事件 | 原版链路 | 本版 |
+| --- | --- | --- |
+| 进水 → 出水 | 进水记 `WH = h`、深度 1 → 每秒：没动就沉、深度<10 扣 10 / 否则扣 20、静止回 3 → 出水 `h = WH` | 同 |
+| 门 | 回车切自己格 + 四邻的开关门；Shift+回车用万能钥匙切锁；门关在自己脚下 −100；守卫进门会开、被门夹则死 | 同 |
+| 克隆机器 | 面板插卡 → 180 秒分路断电（`m2`+`r9`）→ 导弹炸机器（`m3`+`bigblast`）→ **90 秒逃生**，回起点才通关 | 同 |
+| 布鲁图斯 | 金库（有钥匙+面板已验证）现身 → 7000/7000/7500 三阶段 → 每次击倒送回 (3,130) → 最终死亡 → 提示炸机器 | 同 |
+| 雷区 | 导弹打掉雷区控制中心 → `r4` → 雷区变水域 → 游到箱子 | 同 |
+| 补给室 | 每 10 分钟在 43..47×181..189 铺回血包 + `r1` | 同 |
+| 心灵控制 | 向北发射 → 命中后控制 60 秒 → 结束后守卫死亡 | 同 |
+| 遥控导弹 | 发射 → 每格推进 → 十字 10 格 50 伤爆破 | 同 |
+| 死亡 / 胜利 | 死亡回主菜单；胜利播 `r11`+`won.mp3` 后退出程序 | 同 |
+| 存 / 读档 | 全量状态 → 读档后 `Determine()` 重判脚下格子 | 同 |
+
+## 仍然不同的（设计层面，不是错）
+
+- F1–F6 面板、触屏手势、读屏播报：本版的无障碍层，原版没有对应流程
+- 原版启动时的联网检查更新：本版无自动更新

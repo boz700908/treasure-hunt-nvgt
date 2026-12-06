@@ -40,7 +40,8 @@ timer g_supply_timer;
 
 // ---- 状态 ----
 int g_difficulty = 1;
-bool g_resting = false;         // 上一秒没动（原版 IsResting）
+bool g_resting = false;
+int g_did_not_swim = 0;   // 原版 DidNotSwim         // 上一秒没动（原版 IsResting）
 bool g_moved_this_second = false;
 int g_health = 500;
 int g_max_health = 500;
@@ -249,6 +250,7 @@ void new_game_state() {
 	g_no_teleports = false;
 	g_water_health = 500;
 	g_resting = false;
+	g_did_not_swim = 0;
 	g_moved_this_second = false;
 	g_battle_music = false;
 	g_quit = false;
@@ -1655,8 +1657,16 @@ void tick_breath() {
 			if (g_health <= 100) { }
 		}
 	}
-	// 原版：水下待久了深度会自己增加
-	if (g_depth > 0 && g_depth < 30 && (mach_rand_depth() % 4) == 0) g_depth++;
+	// 原版 DepthIncrease：连续两秒没动就自动下沉一层
+	if (g_resting) {
+		g_did_not_swim = 0;
+	} else {
+		g_did_not_swim++;
+		if (g_did_not_swim >= 2) {
+			g_did_not_swim = 0;
+			if (g_depth < 30) g_depth++;
+		}
+	}
 }
 
 void handle_water_input() {
@@ -2364,35 +2374,42 @@ void play_game() {
 				else handle_movement();
 			}
 		}
-		if (!g_paused) tick_machine();
-		// 原版：有守卫警戒时放 battle.wav，全部摆脱后回 background.wav
+		// ==== 每帧顺序照原版 OMove_Tick（先玩家，后守卫）====
+		if (!g_paused) {
+			tick_breath();                 // DoIfInWater
+			// RemoteControlMissile 已在输入分支里推进
+			if (g_reflector_on && g_reflector_timer.has_elapsed(30000)) {   // EndReflector
+				g_reflector_on = false;
+				say("The reflector shield is spent.", false);
+			}
+			tick_too_close_to_machine();   // TooCloseToMachine
+			tick_escape();                 // DoIfEscapingFromBomb
+			tick_machine();                // CountdownMachine
+			tick_supply();                 // GenHealth
+			tick_target_beep();            // TargetBeep
+			tick_rooms();                  // TSSRooms
+			tick_passage_cues();           // FindPassage
+			tick_control();                // EndControl
+			// ProjectControl / ProjectNeedle：本版是即时判定，没有飞行物
+		}
+		// StartMusic
 		if (!g_battle_music && (guards_alert_count() > 0 || g_brutus_stage > 0)) {
 			g_battle_music = true;
 			music_play(g_brutus_stage > 0 ? "sounds/finalfight.wav" : "sounds/battle.wav", true);
 		}
 		else if (g_battle_music && guards_alert_count() == 0) { g_battle_music = false; music_play("sounds/background.wav", true); }
-		// 原版 updateFrame：EMove_Tick 的间隔由难度定（帧=10ms）→ 难度1 秒/2 0.6秒/3 0.4秒/4 0.1秒
+		// ==== EMove_Tick：守卫整批，间隔由难度定（帧=10ms）====
 		int guard_interval = 1000;
 		if (g_difficulty == 2) guard_interval = 600;
 		else if (g_difficulty == 3) guard_interval = 400;
 		else if (g_difficulty >= 4) guard_interval = 100;
-		// 原版：暂停时玩家计时器与守卫整批 Activate 都不跑（IsInPauseState）
 		if (!g_paused && g_guard_timer.has_elapsed(guard_interval)) {
 			g_guard_timer.restart();
 			guards_tick();
 		}
-		if (!g_paused) {
-			tick_breath();
-			tick_target_beep();
-			tick_supply();
-			tick_escape();
-			tick_too_close_to_machine();
-			tick_control();
-		}
+		// 以下是本版新增的无障碍层（原版没有）：循环音、读屏提示、触屏手势
 		tick_audio_loops();
-		tick_passage_cues();
 		tick_health_warning();
-		tick_rooms();
 		tick_guard_yell();
 		handle_touch_gestures();
 		if (g_bar_pick >= 0) {
@@ -2400,10 +2417,7 @@ void play_game() {
 			g_bar_pick = -1;
 			bar_action(bar);
 		}
-		if (g_reflector_on && g_reflector_timer.has_elapsed(30000)) {
-			g_reflector_on = false;
-		}
-	}
+	}   // while (!g_quit)
 	g_bar_active = false;
 	if (g_dead || g_won) music_stop();
 }
