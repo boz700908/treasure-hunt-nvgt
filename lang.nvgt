@@ -346,4 +346,15 @@ void lang_init() {
 	tr_add("Moderately Impossible", "极其困难");
 	tr_add("Easy", "简单");
 	tr_add("Impossible", "不可能");
+
+	// ---- 补漏：死亡原因与若干提示 ----
+	tr_add("You found a laser gun, two hundred charges.", "你捡到了激光枪，两百发。");
+	tr_add("There is no door here.", "这里没有门。");
+	tr_add("Something grabs you and throws you across the base. James Brutus is waiting.", "有什么东西把你甩到基地另一头，詹姆斯·布鲁图斯已经在那里等着。");
+	tr_add("The vault is locked. It needs the key and the panel validation.", "金库锁着：需要钥匙，还要先在面板上验证。");
+	tr_add("The whole base is going up. Get back to your entry point within ninety seconds.", "整座基地要炸了。九十秒内回到你的进入点。");
+	tr_add("The Mind Control Center explodes. The mine field goes quiet.", "心灵控制中心炸了，雷区安静了下来。");
+	tr_add("The base comes down on top of you.", "基地在你头顶塌了下来。");
+	tr_add("The machine blows while you are still standing too close to it.", "你还站得太近，机器炸了。");
+	tr_add("You stepped on a mine.", "你踩到了地雷。");
 }

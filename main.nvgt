@@ -356,7 +356,7 @@ void radio(int n) {
 		return;
 	}
 	string line = radio_line(n);
-	if (line != "") say(line, true);
+	if (line != "") say(T(line, radio_zh(n)), true);   // 没有录音时也要说中文
 }
 
 // ---- 战斗回调（guards.nvgt 调用）----
