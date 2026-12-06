@@ -146,15 +146,3 @@ void audio_stop_all() {
 	g_machine_slot = -1;
 	g_alarm_slot = -1;
 }
-
-
-// 原版没有的"额外播报"（战斗命中/拾取/所在格子描述等），默认关闭，设置里可开
-bool g_extra_narration = false;
-
-void say_extra(const string &in text) {
-	if (g_extra_narration) say(text, false);
-}
-
-void say_extra_t(const string &in en, const string &in zh) {
-	if (g_extra_narration) say(T(en, zh), false);
-}
