@@ -1111,6 +1111,8 @@ void in_game_menu() {
 		items.insert_last("Save game");
 		items.insert_last("Load saved game");
 		items.insert_last("Instructions");
+		items.insert_last("Language");
+		items.insert_last("About");
 		items.insert_last("Quit to main menu");
 		int r = menu_choose("Game menu", items);
 		if (r == 0) done = true;
@@ -1129,9 +1131,37 @@ void in_game_menu() {
 			if (slot > 0) { g_save_slot = slot; load_game(slot); done = true; }
 		}
 		else if (r == 9) show_help();
-		else if (r == 10) { g_quit = true; done = true; }
+		else if (r == 10) choose_language();
+		else if (r == 11) show_about();
+		else if (r == 12) { g_quit = true; done = true; }
 		else done = true;
 	}
+}
+
+// 原版流程：选完难度、InitGame 之后才播剧情（trailers/storyline.mp3），按空格可跳过
+void play_storyline() {
+	int story_slot = narrate_start("sounds/trailers/storyline.mp3", "");
+	bool timed = false;
+	if (story_slot >= 0 && g_lang == 1 && subs_load("subtitles/storyline_zh.txt")) {
+		timed = true;
+		subs_begin();
+	}
+	say(T("Press space or enter to skip the story.", "按空格或回车跳过剧情。"), true);
+	while (true) {
+		wait(20);
+		try { poll_pointer(); } catch { }
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+		subs_tick();
+		if (key_pressed(KEY_SPACE) || key_pressed(KEY_RETURN) || key_pressed(KEY_ESCAPE)) break;
+		if (tg_pending() > 0) break;
+		if (story_slot >= 0 && !narrate_playing(story_slot)) break;
+	}
+	subs_end();
+	narrate_stop(story_slot);
+	tg_clear();
+	audio_stop_all();
 }
 
 void main_menu() {
@@ -1140,17 +1170,17 @@ void main_menu() {
 	music_play("sounds/menus.wav", true);
 	while (!g_quit) {
 		array<string> items;
+		// 原版主菜单就这 5 项：开始/继续、读档、存档、学习游戏音效、退出
 		items.insert_last("Start new game");
 		items.insert_last("Load game");
-		items.insert_last("Instructions");
+		items.insert_last("Save game");
 		items.insert_last("Learn game sounds");
-		items.insert_last("Language");
-		items.insert_last("About");
 		items.insert_last("Exit game");
 		int r = menu_choose("Treasure Hunt", items);
 		if (r == 0) {
 			g_difficulty = choose_difficulty();
 			music_stop();                 // 进游戏前先把菜单音乐停掉
+			play_storyline();             // 原版：难度选完才播剧情
 			new_game_state();
 			play_game();
 			music_play("sounds/menus.wav", true);   // 回到菜单再开
@@ -1163,14 +1193,11 @@ void main_menu() {
 				music_play("sounds/menus.wav", true);
 			} else if (slot > 0) say("There is no saved game.", true);
 		} else if (r == 2) {
-			show_help();
+			// 原版：还没开局时这一项什么都不做
 		} else if (r == 3) {
 			learn_sounds();
-		} else if (r == 4) {
-			choose_language();
-		} else if (r == 5) {
-			show_about();
 		} else {
+			// 原版退出前要确认一次
 			array<string> confirm;
 			confirm.insert_last(T("Yes", "是"));
 			confirm.insert_last(T("No", "否"));
@@ -2371,10 +2398,9 @@ void main() {
 		alert("Treasure Hunt", "mapdata could not be loaded. Put it next to the script.");
 		exit();
 	}
-	// 开场顺序照原版，且一次只响一样：
-	//   logo 音（播完）→ 剧情录音（可按键跳过，跳过或播完都会停）→ 版权提示 → 主菜单音乐
+	// 原版启动顺序：logo 音（播完）→ intro 旁白 → 等空格/回车 → 主菜单
 	music_stop();
-	// logo 音有 10.75 秒：等它真的播完（或按键跳过）再放剧情，避免两路叠在一起
+	audio_stop_all();
 	int logo_slot = narrate_start("sounds/logo.wav", "");
 	uint64 logo_t0 = ticks();
 	while (narrate_playing(logo_slot) && ticks() - logo_t0 < 12000) {
@@ -2388,30 +2414,10 @@ void main() {
 	}
 	narrate_stop(logo_slot);
 	tg_clear();
-	int story_slot = -1;
-	bool timed_subs = false;
-	if (g_lang == 1 && subs_load("subtitles/storyline_zh.txt")) timed_subs = true;
-	story_slot = narrate_start("sounds/trailers/storyline.mp3", "");
-	if (story_slot >= 0 && timed_subs) subs_begin();
-	if (story_slot < 0)
-		say(T(intro_audio_text(), intro_audio_zh()), true);
-	say(T("Press space or enter to skip.", "按空格或回车跳过。"), true);
-	// 等：按键/触摸 → 立刻停剧情音；录音自己播完 → 继续
-	while (true) {
-		wait(20);
-		try { poll_pointer(); } catch { }
-		touch_housekeep();
-		tg_tick();
-		speech_tick();
-		subs_tick();
-		if (key_pressed(KEY_SPACE) || key_pressed(KEY_RETURN) || key_pressed(KEY_ESCAPE)) break;
-		if (tg_pending() > 0) break;
-		if (story_slot >= 0 && !narrate_playing(story_slot)) break;
-	}
-	subs_end();
-	narrate_stop(story_slot);
-	tg_clear();
-	audio_stop_all();
+	// 原版这里是 intro.wav（合成语音），本版换成读屏念同样的内容
+	say(T(intro_audio_text(), intro_audio_zh()) + " " +
+	    T("Press space or enter to continue.", "按空格或回车继续。"), true);
+	wait_confirm();
 	main_menu();
 	music_stop();
 }
