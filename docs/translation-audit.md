@@ -21,6 +21,16 @@
 | `radio_line()` / `radio_zh()` | 电台英文原话 / 中文字幕 | ✅（没录音时也走中文） |
 | `story_zh()` | 开场剧情中文字幕 | ✅（97 行带时间轴） |
 
+## 非常规拼接（这一轮补的）
+
+| 位置 | 问题 | 修法 |
+| --- | --- | --- |
+| `dir_name()` | 返回英文 north/east…，被拼进中文句子 → "导弹朝 north" | 改成 `T("north","北")` 等 |
+| `help_text()` | 12 段英文拼成的操作说明，整段没翻译 | 新增 `help_text_zh()`，调用处 `T(help_text(), help_text_zh())` |
+| `intro_text()` | 同上（简介） | 新增 `intro_text_zh()` |
+| `touch_select()` 开场那句 | `标题 + ". " + 第一项`，中文模式下中英混排（"寻宝行动. 开始新游戏"） | 改成 `T(英文拼法, 中文拼法)`，中文用「。」分隔 |
+| 数字盘提示 | `title + ". " + T("Current value"…) + ", " + T("maximum"…)` 混拼 | 中英各拼完整一句 |
+
 ## 检查结果
 
 用 `tools/check_translations.py` 全量扫了一遍：

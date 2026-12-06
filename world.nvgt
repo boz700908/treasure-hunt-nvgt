@@ -138,10 +138,10 @@ bool is_door(int c) {
 
 string dir_name(int d) {
 	switch (d) {
-		case DIR_N: return "north";
-		case DIR_E: return "east";
-		case DIR_S: return "south";
-		case DIR_W: return "west";
+		case DIR_N: return T("north", "北");
+		case DIR_E: return T("east", "东");
+		case DIR_S: return T("south", "南");
+		case DIR_W: return T("west", "西");
 	}
 	return "north";
 }

@@ -493,7 +493,7 @@ int touch_select(const string &in title, array<string> &in items, int cols = 1, 
 	int rows = int((items.length() + cols - 1) / cols);
 	if (rows < 1) rows = 1;
 	int sel = 0;
-	say(title + ". " + items[0], true);
+	say(T(title + ". " + items[0], title + "。" + items[0]), true);   // 拼起来的句子要自己给中文
 	g_panel_cols = cols;
 	g_panel_rows = rows;
 	g_panel_count = int(items.length());

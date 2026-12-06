@@ -1084,7 +1084,7 @@ int choose_save_slot() {
 }
 
 void show_help() {
-	say(help_text(), true);
+	say(T(help_text(), help_text_zh()), true);
 	say_seq("Press enter to go back.");
 	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) && !key_pressed(KEY_SPACE)) {
 		wait(20);
@@ -1992,8 +1992,9 @@ int number_pad(const string &in title, int minv, int maxv, int initial) {
 		items.insert_last(T("Confirm", "确认"));
 		items.insert_last(T("Cancel", "取消"));
 		int cur = digits == "" ? 0 : parse_int(digits);
-		say(title + ". " + T("Current value", "当前值") + " " + cur + ", " +
-		    T("maximum", "最大") + " " + maxv + ".", true);
+		// 拼起来的句子要针对两种语言各拼一份
+		say(T(title + ". Current value " + cur + ", maximum " + maxv + ".",
+		      title + "。当前值 " + cur + "，最大 " + maxv + "。"), true);
 		int r = touch_select(title, items, 4, 12);
 		if (r < 0 || r == 12) return -1;
 		if (r == 10) {
