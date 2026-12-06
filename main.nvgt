@@ -200,15 +200,15 @@ void new_game_state() {
 	g_teleported = false;
 	g_alerts = 0;
 	g_machine_seconds = 0;
-	g_weapons.resize(8);
-	g_ammo.resize(8);
-	for (int i = 0; i < 8; i++) {
+	g_weapons.resize(7);
+	g_ammo.resize(7);
+	for (int i = 0; i < 7; i++) {
 		g_weapons[i] = "";
 		g_ammo[i] = 0;
 	}
 	give_weapon(0, 100);
 	give_weapon(1, 1);
-	give_weapon(7, 3);
+	give_weapon(2, 3);   // 原版 InitVars：gun/sword/bombs
 	g_reflector_on = false;
 	g_missile = false;
 	g_control = -1;
@@ -218,6 +218,26 @@ void new_game_state() {
 	g_in_water = false;
 	g_depth = 0;
 	g_brutus_stage = 0;
+	// 上一局遗留的状态（导弹、心灵控制、作弊开关、水里血量、警戒音乐、字幕、计时器）
+	g_missile = false;
+	g_mx = 0; g_my = 0; g_mdir = 0; g_mspeed = 1;
+	g_control = -1;
+	g_control_seconds = 0;
+	g_control_timer.restart();
+	g_unlimited_health = false;
+	g_unlimited_bullets = false;
+	g_no_teleports = false;
+	g_water_health = 500;
+	g_resting = false;
+	g_moved_this_second = false;
+	g_battle_music = false;
+	g_quit = false;
+	subs_end();
+	g_breath_timer.restart();
+	g_reflector_timer.restart();
+	g_tmc_timer.restart();
+	g_target_beep_timer.restart();
+	g_mtimer.restart();
 	guards_set_difficulty(g_difficulty);
 	guards_spawn(10000);   // 原版 ChallAmount = 0x2710
 	g_guard_timer.restart();
@@ -263,7 +283,7 @@ void report_inventory() {
 	string en = "You have ";
 	string zh = "你有 ";
 	int n = 0;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 7; i++) {
 		if (g_weapons[i] == "") continue;
 		if (n > 0) { en += ", "; zh += "、"; }
 		en += weapon_name(i) + ", " + g_ammo[i] + " rounds";
@@ -327,10 +347,12 @@ void report_alerts() {
 
 // 真人录音优先：有 r<n>.wav 就放录音，中文模式等录音播完再读字幕；没有录音才退回屏幕阅读器
 void radio(int n) {
+	// 不依赖 file_exists：打包后的资源在 APK/内嵌包里，文件系统看不到，直接试着播
 	string wav = "sounds/r" + n + ".wav";
-	if (file_exists(wav)) {
-		if (g_lang == 1) narrate(wav, radio_zh(n));
-		else narrate(wav, "");
+	int slot = -1;
+	if (@g_sfx != null) { try { slot = g_sfx.play_stationary(wav, false); } catch { slot = -1; } }
+	if (slot >= 0) {
+		if (g_lang == 1) say_seq(radio_zh(n));
 		return;
 	}
 	string line = radio_line(n);
@@ -377,7 +399,14 @@ void die(const string &in reason) {
 	music_stop();
 	wait(1200);
 	say_seq("You have died. Press enter to return to the main menu.");
-	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_SPACE) && !key_pressed(KEY_ESCAPE)) wait(10);
+	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_SPACE) && !key_pressed(KEY_ESCAPE)) {
+		wait(20);
+		try { poll_pointer(); } catch { }
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+		if (tg_pending() > 0) break;   // 触屏点一下也能继续
+	}
 	g_quit = true;
 }
 
@@ -425,7 +454,6 @@ void enter_cell(int x, int y) {
 		// 原版 snake()：吃掉一层剑等级
 		if (g_ammo[1] > 0) g_ammo[1]--;
 		set_cell(x, y, C_EMPTY);
-		sfx("sounds/snake.wav");
 		say(T("A snake bites the blade. Your sword is weaker.", "一条蛇咬了剑，剑变钝了。"), true);
 	} else if (c == C_SWORD) {
 		// 原版 Sword()：剑升一级，50% 回 5 血
@@ -443,7 +471,11 @@ void enter_cell(int x, int y) {
 		sfx("sounds/obtain.wav");
 		say(T("You found ten rounds.", "你捡到十发子弹。"), true);
 	} else if (c == C_TELEPORT) {
-		// 原版 Case 5：随机传送到墙/水/雷以外的某格
+		// 原版 Case 5：If Not DisableTeleports Then … —— 开了「i hate teleports!」就不传送
+		if (g_no_teleports) {
+			say(T("The passage is disabled.", "传送点已被禁用。"), true);
+			return;
+		}
 		set_cell(x, y, C_EMPTY);
 		say(T("You are pulled through a passage.", "你被一股力量拉进了通道。"), true);
 		for (int i = 0; i < 200; i++) {
@@ -809,23 +841,6 @@ void use_weapon() {
 				say("The sword connects.", false);
 			} else say("The sword misses.", false);
 		} else say("You swing at nothing.", false);
-	} else if (g_selected == 2) {
-		sfx("sounds/needlelaunch.wav");
-		spend_ammo(2);
-		if (guards_at(g_px, g_py, gi)) {
-			say(T("You cannot throw a needle at a guard you are standing on.", "你站在守卫身上时没法扔毒针。"), true);
-		} else {
-			bool hit = false;
-			for (int d = 1; d <= 10 && !hit; d++) {
-				if (guards_at(g_px, g_py - d, gi)) {
-					guards_poison_at(g_px, g_py - d, 15);
-					sfx("sounds/needlehit.wav");
-					say(T("The needle is in. The poison is working.", "毒针刺中了，毒正在发作。"), true);
-					hit = true;
-				}
-			}
-			if (!hit) say(T("The needle hits the floor.", "毒针扎在地上。"), true);
-		}
 	} else if (g_selected == 3) {
 		sfx("sounds/sweapon2.wav");   // 原版 LaserGunSound
 		spend_ammo(3);
@@ -841,20 +856,23 @@ void use_weapon() {
 		say("The bullet reflector is up. Thirty seconds of immunity.", true);
 	} else if (g_selected == 6) {
 		mcb_cast();
-	} else if (g_selected == 7) {
-		sfx("sounds/launch.wav");   // 原版 BombLaunchSound
-		spend_ammo(7);
-		if (g_machine_off && !g_machine_blown && distance_to(MACHINE_X, MACHINE_Y) <= 3) {
-			blow_machine();
-			return;
+	} else if (g_selected == 2) {
+		// 原版 Bomb()：消耗一颗，向北投出（ProjectNeedle 路径），命中守卫 → 中毒 + 5 点伤害
+		sfx("sounds/launch.wav");
+		spend_ammo(2);
+		bool hit = false;
+		for (int d = 1; d <= 10; d++) {
+			int gi;
+			if (guards_at(g_px, g_py + d, gi)) {
+				guards_poison_at(g_px, g_py + d, 5);
+				sfx("sounds/needlehit.wav");
+				say(T("The bomb hits a guard. The poison is working.", "炸弹击中守卫，毒正在发作。"), true);
+				hit = true;
+				break;
+			}
+			if (blocked_cell(cell(g_px, g_py + d))) break;
 		}
-		if (!g_mines_dead && distance_to(MINEC_X, MINEC_Y) <= 3) {
-			destroy_mine_control();
-			return;
-		}
-		sfx("sounds/explode.wav");
-		guards_hurt_radius(g_px, g_py, 2, 60);
-		say("The bomb goes off.", false);
+		if (!hit) say(T("The bomb lands on the floor.", "炸弹落在地板上。"), false);
 	}
 }
 
@@ -898,7 +916,7 @@ string save_to_text() {
 	s += "" + b2i(g_teleported) + "|" + b2i(g_battle_music) + "|";
 	s += "" + g_difficulty + "|" + g_water_health + "|" + b2i(g_health_warned) + "\n";
 	// 武器与弹药
-	for (int i = 0; i < 8; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
+	for (int i = 0; i < 7; i++) s += g_weapons[i] + "|" + g_ammo[i] + "\n";
 	// 地图差异（只存和原始地图不一样的格子）
 	s += "@grid\n";
 	for (int y = 1; y <= MAP_H; y++) {
@@ -946,10 +964,10 @@ bool load_from_text(const string &in text) {
 	guards_set_difficulty(g_difficulty);
 
 	// 武器与弹药
-	g_weapons.resize(8);
-	g_ammo.resize(8);
-	for (int i = 0; i < 8; i++) { g_weapons[i] = ""; g_ammo[i] = 0; }
-	for (int i = 1; i < 9 && i < int(lines.length()); i++) {
+	g_weapons.resize(7);
+	g_ammo.resize(7);
+	for (int i = 0; i < 7; i++) { g_weapons[i] = ""; g_ammo[i] = 0; }
+	for (int i = 1; i < 8 && i < int(lines.length()); i++) {
 		string[] w = lines[i].split("|");
 		if (w.length() < 2) continue;
 		g_weapons[i - 1] = w[0];
@@ -1006,6 +1024,14 @@ bool load_from_text(const string &in text) {
 		}
 	}
 
+	// 读档后清掉上一局残留的动态状态与正在响的声音
+	g_missile = false;
+	g_control = -1;
+	g_control_seconds = 0;
+	g_battle_music = false;
+	g_resting = false;
+	g_moved_this_second = false;
+	audio_stop_all();
 	sync_pos();
 	return true;
 }
@@ -1082,7 +1108,14 @@ int choose_save_slot() {
 void show_help() {
 	say(help_text(), true);
 	say_seq("Press enter to go back.");
-	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) && !key_pressed(KEY_SPACE)) wait(10);
+	while (!key_pressed(KEY_RETURN) && !key_pressed(KEY_ESCAPE) && !key_pressed(KEY_SPACE)) {
+		wait(20);
+		try { poll_pointer(); } catch { }
+		touch_housekeep();
+		tg_tick();
+		speech_tick();
+		if (tg_pending() > 0) break;
+	}
 }
 
 
@@ -1240,7 +1273,7 @@ void handle_discrete_keys() {
 	if (key_pressed(KEY_F6)) { settings_panel(); return; }
 	if (key_pressed(KEY_ESCAPE)) { in_game_menu(); return; }
 	uint base = KEY_1;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 7; i++) {
 		if (key_pressed(base + uint(i))) { select_weapon(i); return; }
 	}
 }
@@ -1347,6 +1380,18 @@ void missile_tick() {
 		g_mx = nx;
 		g_my = ny;
 		destroy_mine_control();
+		missile_explode(nx, ny);
+		return;
+	}
+	if (c == C_MACHINE) {
+		g_mx = nx;
+		g_my = ny;
+		if (!g_machine_off) {
+			say(T("The machine is still running. Shut it down first.", "机器还在运转，得先让它停下来。"), true);
+			missile_explode(nx, ny);
+			return;
+		}
+		if (!g_machine_blown) blow_machine();
 		missile_explode(nx, ny);
 		return;
 	}
@@ -1657,8 +1702,9 @@ bool g_sub_active = false;
 bool subs_load(const string &in path) {
 	g_sub_times.resize(0);
 	g_sub_lines.resize(0);
-	if (!file_exists(path)) return false;
-	string data = file_get_contents(path);
+	string data = "";
+	try { data = file_get_contents(path); } catch { return false; }
+	if (data == "") return false;
 	string[] lines = data.split("\n");
 	for (uint i = 0; i < lines.length(); i++) {
 		string ln = lines[i].trim_whitespace();
@@ -1902,7 +1948,7 @@ void info_panel() {
 void weapon_panel() {
 	array<string> items;
 	array<int> slots;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 7; i++) {
 		if (g_weapons[i] == "") continue;
 		items.insert_last(weapon_name(i) + " " + g_ammo[i]);
 		slots.insert_last(i);
@@ -2302,7 +2348,7 @@ void play_game() {
 				else handle_movement();
 			}
 		}
-		tick_machine();
+		if (!g_paused) tick_machine();
 		// 原版：有守卫警戒时放 battle.wav，全部摆脱后回 background.wav
 		if (!g_battle_music && (guards_alert_count() > 0 || g_brutus_stage > 0)) {
 			g_battle_music = true;
@@ -2314,16 +2360,19 @@ void play_game() {
 		if (g_difficulty == 2) guard_interval = 600;
 		else if (g_difficulty == 3) guard_interval = 400;
 		else if (g_difficulty >= 4) guard_interval = 100;
-		if (g_guard_timer.has_elapsed(guard_interval)) {
+		// 原版：暂停时玩家计时器与守卫整批 Activate 都不跑（IsInPauseState）
+		if (!g_paused && g_guard_timer.has_elapsed(guard_interval)) {
 			g_guard_timer.restart();
 			guards_tick();
 		}
-		tick_breath();
-		tick_target_beep();
-		tick_supply();
-		tick_escape();
-		tick_too_close_to_machine();
-		tick_control();
+		if (!g_paused) {
+			tick_breath();
+			tick_target_beep();
+			tick_supply();
+			tick_escape();
+			tick_too_close_to_machine();
+			tick_control();
+		}
 		tick_audio_loops();
 		tick_passage_cues();
 		tick_health_warning();
@@ -2375,10 +2424,8 @@ void main() {
 	int story_slot = -1;
 	bool timed_subs = false;
 	if (g_lang == 1 && subs_load("subtitles/storyline_zh.txt")) timed_subs = true;
-	if (file_exists("sounds/trailers/storyline.mp3")) {
-		story_slot = narrate_start("sounds/trailers/storyline.mp3", "");
-		if (timed_subs) subs_begin();
-	}
+	story_slot = narrate_start("sounds/trailers/storyline.mp3", "");
+	if (story_slot >= 0 && timed_subs) subs_begin();
 	if (story_slot < 0)
 		say(T(intro_audio_text(), intro_audio_zh()), true);
 	say(T("Press space or enter to skip.", "按空格或回车跳过。"), true);

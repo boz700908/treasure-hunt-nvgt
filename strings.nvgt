@@ -140,12 +140,11 @@ string region_of(int x, int y) {
 string weapon_name(int slot) {
 	if (slot == 0) return T("Gun", "手枪");
 	if (slot == 1) return T("Sword", "剑");
-	if (slot == 2) return T("Poisoned Needles", "毒针");
+	if (slot == 2) return T("Bombs", "炸弹");            // 原版槽位顺序：枪、剑、炸弹
 	if (slot == 3) return T("Laser Gun", "激光枪");
 	if (slot == 4) return T("Remote Controled Missile Launcher", "遥控导弹发射器");
 	if (slot == 5) return T("Bullet Reflector", "子弹反射罩");
 	if (slot == 6) return T("Mental Capacity Breacher", "心灵突破器");
-	if (slot == 7) return T("Bombs", "炸弹");
 	return "nothing";
 }
 
