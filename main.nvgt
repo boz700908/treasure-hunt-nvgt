@@ -2285,6 +2285,7 @@ void handle_one_gesture(int g, int d) {
 	// 心灵控制模式
 	if (g_control >= 0 && g_selected == 6) {
 		int i = g_control;
+		if (g == TG_SWIPE && d >= 20) { look_from(g_gx[i], g_gy[i], d - 20); return; }   // 快速滑 = 用守卫的视角探查
 		if (g == TG_SWIPE && d < 4) {
 			if (d == DIR_N && guard_walkable(g_gx[i], g_gy[i] + 1)) g_gy[i]++;
 			else if (d == DIR_S && guard_walkable(g_gx[i], g_gy[i] - 1)) g_gy[i]--;
@@ -2304,6 +2305,7 @@ void handle_one_gesture(int g, int d) {
 
 	// 游泳模式
 	if (g_in_water) {
+		if (g == TG_SWIPE && d >= 20) { look(d - 20); return; }          // 快速滑 = 探查
 		if (g == TG_SWIPE) {
 			if (d == DIR_N) { g_depth--; if (g_depth < 0) g_depth = 0; sfx("sounds/swim.wav"); say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true); }
 			else if (d == DIR_S) { g_depth++; if (g_depth > 30) g_depth = 30; sfx("sounds/swim.wav"); say(T("Depth, " + g_depth + " feet.", "深度 " + g_depth + " 英尺。"), true); }
@@ -2319,9 +2321,7 @@ void handle_one_gesture(int g, int d) {
 	// 普通模式
 	if (g == TG_SWIPE) {
 		if (d < 4) try_move(d);
-		else if (d == 10) select_weapon_step(-1);
-		else if (d == 11) select_weapon_step(1);
-		else if (d >= 20) look(d - 20);
+		else if (d >= 20) look(d - 20);   // 快速滑 = 望远镜扫描
 	} else if (g == TG_TAP) {
 		use_weapon();
 	} else if (g == TG_DOUBLE) {
@@ -2415,7 +2415,9 @@ void play_game() {
 		if (g_bar_pick >= 0) {
 			int bar = g_bar_pick;
 			g_bar_pick = -1;
-			bar_action(bar);
+			if (bar == 10) select_weapon_step(-1);        // 动作条横向滑：上一个武器
+			else if (bar == 11) select_weapon_step(1);    // 下一个武器
+			else bar_action(bar);
 		}
 	}   // while (!g_quit)
 	g_bar_active = false;

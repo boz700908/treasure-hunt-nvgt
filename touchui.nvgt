@@ -213,7 +213,7 @@ void finger_finish(int slot, float x, float y, uint64 now) {
 			else g_panel_swipe = -1;
 			return;
 		}
-		if (maxd <= TG_SWIPE_DIST) {
+		if (maxd <= TG_SWIPE_DIST && s_max_fingers <= 1) {
 			int cell = tg_cell(g_panel_cols, g_panel_rows, x, y);
 			if (cell >= 0 && cell < g_panel_count) {
 				if (cell == g_panel_cancel_index) g_panel_cancel = true;
@@ -222,9 +222,13 @@ void finger_finish(int slot, float x, float y, uint64 now) {
 		}
 		return;
 	}
-	// 底部动作条：从底边往上滑 = 打开「更多」面板
-	if (g_bar_active && sy > 0.78f && maxd > TG_SWIPE_DIST && (y - sy) < 0.0f) {
-		g_bar_pick = 3;
+	// 底部动作条：横向滑 = 换武器，上滑 = 打开「更多」面板
+	if (g_bar_active && sy > 0.78f && maxd > TG_SWIPE_DIST) {
+		if (abs(x - sx) > abs(y - sy)) {
+			g_bar_pick = (x < sx) ? 10 : 11;   // 10 = 上一个武器，11 = 下一个
+		} else if ((y - sy) < 0.0f) {
+			g_bar_pick = 3;
+		}
 		return;
 	}
 	if (g_bar_active && sy > 0.78f && maxd <= TG_SWIPE_DIST && elapsed < TG_TAP_TIME * 2) {
@@ -400,7 +404,9 @@ uint64 rep_next = 0;
 
 // 按住不放持续朝一个方向滑 = 连走（每个方向动作 180ms 一次）
 void touch_repeat() {
-	if (g_panel_active || g_bar_active) return;
+	if (g_panel_active) return;   // 面板里不连走
+	// 底部动作条区域的手指不参与连走（原来直接判断 g_bar_active，导致整局都不连走）
+	if (f_active[0] && f_sy[0] > 0.78f) { rep_next = 0; return; }
 	int slot = -1;
 	for (int i = 0; i < 8; i++) if (f_active[i]) { slot = i; break; }
 	if (slot < 0) { rep_next = 0; return; }
