@@ -16,6 +16,9 @@ for m in re.finditer(r'tr_add\("((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\)', la
 CHEAT_CODES = {'i hate teleports!', 'i want all weapons!',
                'unlimit my health now!', 'unlimit my bullets now!'}
 
+# 首次运行选语言时还不知道用户选哪种语言，这三句本来就是中英各说一遍
+FIRST_RUN = {'Choose a language.', '中文。', 'English.'}
+
 def first_arg(t, start):
     depth, i = 1, start
     while i < len(t) and depth > 0:
@@ -42,7 +45,7 @@ for p in sorted(root.glob('*.nvgt')):
             continue
         if arg.startswith('"') and arg.endswith('"') and '"' not in arg[1:-1]:
             lit = arg[1:-1]
-            if lit not in entries:
+            if lit not in entries and lit not in FIRST_RUN:
                 missing.append((p.name, line, lit))
         else:
             dynamic.append((p.name, line, arg[:70]))

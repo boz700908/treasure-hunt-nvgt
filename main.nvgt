@@ -139,6 +139,26 @@ void load_lang() {
 	if (s != "") g_lang = parse_int(s);
 }
 
+bool lang_pref_exists() {
+	if (g_prefs_dir == "") return false;
+	return file_exists(g_prefs_dir + "lang.txt");
+}
+
+// 第一次运行：必须选一次语言，选完写进 prefs，以后不再问
+void first_run_language() {
+	array<string> items;
+	items.insert_last("English");
+	items.insert_last("中文");
+	say("Choose a language.", true);
+	say_seq("选择语言。");
+	int r = touch_select("Language / 语言", items, 1);
+	if (r < 0) r = 0;
+	g_lang = r;
+	save_lang();
+	if (g_lang == 1) say("中文。", true);
+	else say("English.", true);
+}
+
 void choose_language() {
 	array<string> items;
 	items.insert_last("English");
@@ -415,8 +435,8 @@ void win_game() {
 	radio(11);   // 原版 5508：接你走的直升机
 	sfx("sounds/won.mp3");
 	music_stop();
-	wait(1500);
-	g_quit = true;
+	wait(4000);          // 原版 Won()：放完 r11 与 won.mp3 直接 ShutDown()
+	exit();
 }
 
 // ---- 移动 ----
@@ -1180,8 +1200,8 @@ void main_menu() {
 		if (r == 0) {
 			g_difficulty = choose_difficulty();
 			music_stop();                 // 进游戏前先把菜单音乐停掉
-			play_storyline();             // 原版：难度选完才播剧情
-			new_game_state();
+			new_game_state();             // 原版 InitGame 在 MainMenu 里、剧情之前
+			play_storyline();             // 原版：InitGame 之后才播剧情
 			play_game();
 			music_play("sounds/menus.wav", true);   // 回到菜单再开
 		} else if (r == 1) {
@@ -1189,6 +1209,7 @@ void main_menu() {
 			if (slot > 0 && file_exists(save_path_for(slot)) && load_from_text(file_get_contents(save_path_for(slot)))) {
 				g_save_slot = slot;
 				music_stop();
+				enter_cell(g_px, g_py);   // 原版读档最后会 Determine 一次
 				play_game();
 				music_play("sounds/menus.wav", true);
 			} else if (slot > 0) say("There is no saved game.", true);
@@ -2391,6 +2412,8 @@ void main() {
 	show_window("Treasure Hunt");
 	init_paths();
 	lang_init();
+	// 第一次运行：先问语言（在 logo 之前），之后按存档里的设置来
+	if (!lang_pref_exists()) first_run_language();
 	load_lang();
 	try { audio_init(); } catch { }
 	try { touch_init(); } catch { }
