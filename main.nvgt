@@ -384,7 +384,7 @@ void guard_award_kill() {
 void guard_master_key_found() {
 	g_has_masterkey = true;
 	g_points += 25;
-	say("The guard was carrying the master key. You take it.", true);
+	say_extra("The guard was carrying the master key. You take it.");
 	radio(2);
 }
 
@@ -434,11 +434,11 @@ void enter_cell(int x, int y) {
 		set_cell(x, y, C_EMPTY);
 		give_weapon(5, 5);     // 原版 short_3 = 5
 		sfx("sounds/pweapon1.wav");
-		say("You found a bullet reflector. Press 6 to use it.", true);
+		say_extra("You found a bullet reflector. Press 6 to use it.");
 	} else if (c == C_MISSILE) {
 		set_cell(x, y, C_EMPTY);
 		give_weapon(4, 3);     // 原版 short_2 = 3
-		say("You found a remote controlled missile launcher, three missiles.", true);
+		say_extra("You found a remote controlled missile launcher, three missiles.");
 	} else if (c == C_RBOMB) {
 		// 原版：踩到地上的炸弹 → 掉 10 点血，炸弹被引爆掉
 		set_cell(x, y, orig_cell(x, y));
@@ -454,7 +454,7 @@ void enter_cell(int x, int y) {
 		// 原版 snake()：吃掉一层剑等级
 		if (g_ammo[1] > 0) g_ammo[1]--;
 		set_cell(x, y, C_EMPTY);
-		say(T("A snake bites the blade. Your sword is weaker.", "一条蛇咬了剑，剑变钝了。"), true);
+		say_extra(T("A snake bites the blade. Your sword is weaker.", "一条蛇咬了剑，剑变钝了。"));
 	} else if (c == C_SWORD) {
 		// 原版 Sword()：剑升一级，50% 回 5 血
 		set_cell(x, y, C_EMPTY);
@@ -464,12 +464,12 @@ void enter_cell(int x, int y) {
 			if (g_health > g_max_health) g_health = g_max_health;
 		}
 		sfx("sounds/obtain.wav");
-		say(T("You found a sword. It is stronger now.", "你捡到一把剑，剑更强了。"), true);
+		say_extra(T("You found a sword. It is stronger now.", "你捡到一把剑，剑更强了。"));
 	} else if (c == C_BULLETS) {
 		set_cell(x, y, C_EMPTY);
 		g_ammo[0] += 10;   // 原版 Case 3：子弹 +10
 		sfx("sounds/obtain.wav");
-		say(T("You found ten rounds.", "你捡到十发子弹。"), true);
+		say_extra(T("You found ten rounds.", "你捡到十发子弹。"));
 	} else if (c == C_TELEPORT) {
 		// 原版 Case 5：If Not DisableTeleports Then … —— 开了「i hate teleports!」就不传送
 		if (g_no_teleports) {
@@ -477,7 +477,7 @@ void enter_cell(int x, int y) {
 			return;
 		}
 		set_cell(x, y, C_EMPTY);
-		say(T("You are pulled through a passage.", "你被一股力量拉进了通道。"), true);
+		say_extra(T("You are pulled through a passage.", "你被一股力量拉进了通道。"));
 		for (int i = 0; i < 200; i++) {
 			int nx2 = 2 + guard_rand(MAP_W - 3);
 			int ny2 = 2 + guard_rand(MAP_H - 3);
@@ -492,12 +492,12 @@ void enter_cell(int x, int y) {
 		g_health += 5;   // 原版 Case 4: Me.h = Me.h + 5
 		if (g_health > g_max_health) g_health = g_max_health;
 		sfx("sounds/energy.wav");   // 原版 PickUpHealthSound
-		say(T("Health pack. Five health restored.", "回血包，恢复五点生命。"), true);
+		say_extra(T("Health pack. Five health restored.", "回血包，恢复五点生命。"));
 	} else if (c == C_CONTROLER) {
 		set_cell(x, y, C_EMPTY);
 		give_weapon(6, 100);   // 原版 AControl = 100
 		sfx("sounds/obtain.wav");
-		say(T("You found a mind control unit, one hundred charges.", "你捡到了心灵控制装置，一百次电量。"), true);
+		say_extra(T("You found a mind control unit, one hundred charges.", "你捡到了心灵控制装置，一百次电量。"));
 	} else if (c == C_WATER) {
 		if (!g_in_water) {
 			g_in_water = true;
@@ -510,21 +510,21 @@ void enter_cell(int x, int y) {
 	} else if (c == C_TREASURE) {
 		open_vault(x, y);
 	} else if (c == C_PANEL) {
-		say("You are standing at the control panel. Press P to use it.", true);
+		say_extra("You are standing at the control panel. Press P to use it.");
 	} else if (c == C_MACHINE) {
 		if (g_machine_off && !g_machine_blown)
 			say("The cloning machine is here and it is powered down. Use a bomb on it.", true);
 		else if (!g_machine_off)
 			say("The cloning machine is running. Do not get too close.", true);
 	} else if (c == C_MINECONTROL) {
-		say("This is the Mind Control Center. Destroy it to disable the mine field.", true);
+		say_extra("This is the Mind Control Center. Destroy it to disable the mine field.");
 	} else if (c == C_PASSAGE) {
 		sfx("sounds/passageopening.wav");
-		say("You feel air moving. There is a hidden passage here.", true);
+		say_extra("You feel air moving. There is a hidden passage here.");
 	} else if (c == C_CHALLENGER || c == C_CHALLKEY) {
-		say("A guard is here.", true);
+		say_extra("A guard is here.");
 	} else if (c == C_BRUTUS) {
-		say("James Brutus is here.", true);
+		say_extra("James Brutus is here.");
 	}
 }
 
@@ -564,7 +564,7 @@ void try_move(int dir) {
 		g_depth = 0;
 		g_health = g_water_health;
 		g_breath_timer.restart();
-		say("You climb out of the water.", true);
+		say_extra("You climb out of the water.");
 	}
 	g_foot_toggle = !g_foot_toggle;
 	if (!g_in_water) footstep(g_foot_toggle);
@@ -703,7 +703,7 @@ void open_chest(int x, int y) {
 	g_has_key = true;
 	g_points += 50;
 	sfx("sounds/obtain.wav");
-	say("You open the chest and take the key to the vault.", true);
+	say_extra("You open the chest and take the key to the vault.");
 	radio(5);
 }
 
@@ -723,7 +723,7 @@ void open_vault(int x, int y) {
 		g_has_card = true;
 		g_points += 100;
 		sfx("sounds/openvault.wav");
-		say("You unlock the vault and take the shutdown card.", true);
+		say_extra("You unlock the vault and take the shutdown card.");
 		return;
 	}
 	// 还没有打死布鲁图斯，但钥匙和面板验证都齐了 → 他会在这里现身（原版：扔到 10,110 + TurnIntoMaster + r7）
@@ -732,7 +732,7 @@ void open_vault(int x, int y) {
 		g_px = 10;
 		g_py = 110;
 		sync_pos();
-		say(T("Something grabs you and throws you across the base. James Brutus is waiting.", "有什么东西把你甩到基地另一头，詹姆斯·布鲁图斯已经在那里等着。"), true);
+		say_extra_t("Something grabs you and throws you across the base. James Brutus is waiting.", "有什么东西把你甩到基地另一头，詹姆斯·布鲁图斯已经在那里等着。");
 		start_brutus_fight();
 		radio(7);
 		return;
@@ -829,7 +829,7 @@ void use_weapon() {
 		sfx("sounds/gun.wav");
 		spend_ammo(0);
 		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(5));
-		else say("The shot hits nothing.", false);
+		else say_extra("The shot hits nothing.");
 	} else if (g_selected == 1) {
 		sfx("sounds/swingsword.wav");   // 原版 SwingSwordSound
 		if (guards_at(g_px, g_py, gi)) {
@@ -838,14 +838,14 @@ void use_weapon() {
 				int lvl = g_ammo[1] > 0 ? g_ammo[1] : 1;
 				guards_hurt_at(g_px, g_py, (11 + guard_rand(10)) * lvl);
 				g_sword_accuracy += float(11 + guard_rand(10)) / 1000.0;
-				say("The sword connects.", false);
-			} else say("The sword misses.", false);
-		} else say("You swing at nothing.", false);
+				say_extra("The sword connects.");
+			} else say_extra("The sword misses.");
+		} else say_extra("You swing at nothing.");
 	} else if (g_selected == 3) {
 		sfx("sounds/sweapon2.wav");   // 原版 LaserGunSound
 		spend_ammo(3);
 		if (guards_at(g_px, g_py, gi)) guards_hurt_at(g_px, g_py, 11 + guard_rand(100));
-		else say("The laser burns a hole in the wall.", false);
+		else say_extra("The laser burns a hole in the wall.");
 	} else if (g_selected == 4) {
 		if (g_missile) missile_explode(g_mx, g_my);
 		else missile_launch();
@@ -881,13 +881,13 @@ void blow_machine() {
 	g_points += 500;
 	sfx("sounds/m3.wav");   // 原版 MachineExplodeSound
 	sfx("sounds/bigblast.wav");
-	say("The explosion tears the cloning machine apart.", true);
+	say_extra("The explosion tears the cloning machine apart.");
 	radio(10);   // 原版 2546：布鲁图斯的实验体出现
 	// 原版：炸完机器要逃回起点，超时会被埋在里面
 	g_escaping = true;
 	g_escape_seconds = 90;
-	say(T("The whole base is going up. Get back to your entry point within ninety seconds.",
-	      "整座基地要炸了。九十秒内回到你的进入点。"), true);
+	say_extra_t("The whole base is going up. Get back to your entry point within ninety seconds.",
+	      "整座基地要炸了。九十秒内回到你的进入点。");
 }
 
 void destroy_mine_control() {
@@ -1255,7 +1255,7 @@ void handle_discrete_keys() {
 		g_py = 103;
 		sync_pos();
 		sfx("sounds/teleport.wav");
-		say("You return to your starting point.", true);
+		say_extra("You return to your starting point.");
 		return;
 	}
 	if (key_pressed(KEY_Z)) { say(T("Difficulty " + g_difficulty + ".", "难度 " + g_difficulty + "。"), true); return; }
@@ -1292,8 +1292,8 @@ void tick_machine() {
 	if (!g_second_timer.has_elapsed(1000)) return;
 	g_second_timer.restart();
 	g_machine_seconds--;
-	if (g_machine_seconds == 60) say("The machine is more than half way down.", false);
-	if (g_machine_seconds == 30) say("Thirty seconds of power left.", false);
+	if (g_machine_seconds == 60) say_extra("The machine is more than half way down.");
+	if (g_machine_seconds == 30) say_extra("Thirty seconds of power left.");
 	if (g_machine_seconds <= 0) {
 		g_machine_counting = false;
 		g_machine_off = true;
@@ -1314,8 +1314,8 @@ void missile_launch() {
 	g_mspeed = 1;
 	g_mtimer.restart();
 	sfx("sounds/sweapon1.wav");   // 原版 GLaunchSound
-	say(T("The missile is away, heading north. Up and down change speed, left and right steer, space detonates it.",
-	      "导弹已发射，向北飞。上下改变速度，左右转向，空格引爆。"), true);
+	say_extra(T("The missile is away, heading north. Up and down change speed, left and right steer, space detonates it.",
+	      "导弹已发射，向北飞。上下改变速度，左右转向，空格引爆。"));
 }
 
 void missile_report() {
@@ -1348,7 +1348,7 @@ void missile_explode(int x, int y) {
 			}
 		}
 	}
-	say(T("The missile explodes.", "导弹爆炸了。"), true);
+	say_extra(T("The missile explodes.", "导弹爆炸了。"));
 }
 
 void missile_tick() {
@@ -1555,7 +1555,7 @@ void start_brutus_fight() {
 	guards_brutus_spawn(7000);   // 原版 0x1B58
 	narrate("sounds/talk2brutus.wav", g_lang == 1 ? brutus_line_zh(5) : "");   // 原版 TalkToBrutusSound
 	radio(7);   // 原版 1160：对话之后「那好像是布鲁图斯」
-	say("James Brutus steps out of the machine room. He is between you and the machine.", true);
+	say_extra("James Brutus steps out of the machine room. He is between you and the machine.");
 }
 
 // 原版 chall.ReturnToGame：把玩家放回 (3,130)
@@ -1590,14 +1590,14 @@ void brutus_died() {
 	if (g_brutus_stage == 1) {
 		g_brutus_stage = 2;
 		narrate("sounds/brutus2.wav", g_lang == 1 ? brutus_line_zh(2) : "");
-		say("Brutus goes down. Something behind him moves. He is up again, and faster.", true);
+		say_extra("Brutus goes down. Something behind him moves. He is up again, and faster.");
 		wait(900);
 		guards_brutus_spawn(7000);
 		return_to_game_position();
 	} else if (g_brutus_stage == 2) {
 		g_brutus_stage = 3;
 		narrate("sounds/brutus3.wav", g_lang == 1 ? brutus_line_zh(3) : "");
-		say("Brutus falls a second time. Something small and metal skitters across the floor.", true);
+		say_extra("Brutus falls a second time. Something small and metal skitters across the floor.");
 		wait(900);
 		guards_brutus_spawn(7500);  // 原版 0x1D4C
 		return_to_game_position();
@@ -1605,7 +1605,7 @@ void brutus_died() {
 		g_brutus_stage = 4;
 		g_brutus_dead = true;
 		narrate("sounds/brutusdietalk.wav", g_lang == 1 ? brutus_line_zh(6) : "");   // 原版 KillBrutusSound
-		say("The machine that was wearing Brutus explodes. He is finally dead.", true);
+		say_extra("The machine that was wearing Brutus explodes. He is finally dead.");
 		say_seq("The cloning machine is still running. Blow it up.");
 	}
 }
@@ -1634,7 +1634,7 @@ void tick_breath() {
 				die("You run out of air and drown.");
 				return;
 			}
-			if (g_health <= 100) say("You are running out of air. Rise to the surface.", false);
+			if (g_health <= 100) say_extra("You are running out of air. Rise to the surface.");
 		}
 	}
 	// 原版：水下待久了深度会自己增加
@@ -1831,8 +1831,8 @@ void tick_escape() {
 	if (!g_second_timer.has_elapsed(1000)) return;
 	g_second_timer.restart();
 	g_escape_seconds--;
-	if (g_escape_seconds == 60) say(T("Sixty seconds.", "六十秒。"), false);
-	if (g_escape_seconds == 30) say(T("Thirty seconds. Keep moving.", "三十秒，别停。"), false);
+	if (g_escape_seconds == 60) say_extra(T("Sixty seconds.", "六十秒。"));
+	if (g_escape_seconds == 30) say_extra(T("Thirty seconds. Keep moving.", "三十秒，别停。"));
 	if (g_escape_seconds <= 0) {
 		g_escaping = false;
 		sfx("sounds/bigblast.wav");
@@ -1854,7 +1854,7 @@ void tick_supply() {
 		for (int y = 181; y <= 189; y++)
 			if (cell(x, y) == C_EMPTY) set_cell(x, y, C_HEALTH);
 	radio(1);
-	say(T("The supply room has been restocked.", "补给室已经补货。"), false);
+	say_extra(T("The supply room has been restocked.", "补给室已经补货。"));
 }
 
 // ---- Learn game sounds（原版菜单里的声音教学，用真人录音讲解 + 对应音效）----
@@ -2205,8 +2205,10 @@ void settings_panel() {
 	items.insert_last(T("Pause or resume", "暂停或继续"));
 	items.insert_last(T("Speech rate", "朗读语速"));
 	items.insert_last(T("Input diagnostics", "输入诊断"));
+	items.insert_last(T(g_extra_narration ? "Extra narration: on" : "Extra narration: off",
+	                    g_extra_narration ? "额外播报：开" : "额外播报：关"));
 	items.insert_last(T("Back", "返回"));
-	int r = touch_select(T("Settings", "设置"), items, 2, 8);
+	int r = touch_select(T("Settings", "设置"), items, 2, 9);
 	if (r == 0) { music_volume(4); say(T("Music volume up.", "音乐音量加。"), true); }
 	else if (r == 1) { music_volume(-4); say(T("Music volume down.", "音乐音量减。"), true); }
 	else if (r == 2) { music_mute(); say(T("Music muted.", "音乐静音。"), true); }
@@ -2220,6 +2222,12 @@ void settings_panel() {
 		say(T("Speech rate is controlled by your screen reader, not by the game.", "朗读语速由屏幕阅读器控制，游戏里不调整。"), true);
 	} else if (r == 7) {
 		say(input_diag(), true);
+	} else if (r == 8) {
+		g_extra_narration = !g_extra_narration;
+		say(T(g_extra_narration ? "Extra narration on. The game will describe hits, pickups and rooms."
+		                        : "Extra narration off. Only what the original game voiced.",
+		      g_extra_narration ? "额外播报已开：会描述命中、拾取和所在房间。"
+		                        : "额外播报已关：只播原版本来就有的内容。"), true);
 	}
 }
 
@@ -2386,7 +2394,7 @@ void play_game() {
 		}
 		if (g_reflector_on && g_reflector_timer.has_elapsed(30000)) {
 			g_reflector_on = false;
-			say("The reflector shield is spent.", false);
+			say_extra("The reflector shield is spent.");
 		}
 	}
 	g_bar_active = false;
