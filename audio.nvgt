@@ -134,3 +134,15 @@ void loop_update_listener() {
 	if (@g_sfx == null) return;
 	try { g_sfx.update_listener_2d(g_player_x, g_player_y); } catch { }
 }
+
+// 一次性掐掉所有正在播的声音（进菜单、回主菜单、读档前都用它，避免上一段音频漏播下去）
+void audio_stop_all() {
+	if (@g_sfx == null) return;
+	try { g_sfx.destroy_all(); } catch { }
+	g_music_slot = -1;
+	g_music_name = "";
+	g_water_slot = -1;
+	g_breath_slot = -1;
+	g_machine_slot = -1;
+	g_alarm_slot = -1;
+}

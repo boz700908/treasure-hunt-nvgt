@@ -12,3 +12,10 @@ save*.dat
 # 签名文件（绝不要提交）
 *.keystore
 *.jks
+
+# 发行产物（走 Release，不进仓库）
+*.iso
+*.zip
+main.iso
+main.zip
+treasure-hunt-nvgt-*

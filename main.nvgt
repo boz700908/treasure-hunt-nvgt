@@ -5,6 +5,7 @@
 // 资源打包：Android 的 APK 里是 assets，桌面平台会解包到可执行文件旁边
 #pragma asset mapdata
 #pragma asset sounds
+#pragma asset subtitles
 
 #include "speech.nvgt"
 #include "sound_pool.nvgt"
@@ -1124,6 +1125,7 @@ void in_game_menu() {
 
 void main_menu() {
 	g_quit = false;
+	audio_stop_all();                       // 进菜单前把游戏里剩下的声音全部掐掉
 	music_play("sounds/menus.wav", true);
 	while (!g_quit) {
 		array<string> items;
@@ -1644,6 +1646,48 @@ void tick_too_close_to_machine() {
 		die("The machine blows while you are still standing too close to it.");
 	}
 }
+
+// ---- 按音频时间轴播放的中文字幕 ----
+array<int> g_sub_times;
+array<string> g_sub_lines;
+int g_sub_idx = 0;
+uint64 g_sub_start = 0;
+bool g_sub_active = false;
+
+bool subs_load(const string &in path) {
+	g_sub_times.resize(0);
+	g_sub_lines.resize(0);
+	if (!file_exists(path)) return false;
+	string data = file_get_contents(path);
+	string[] lines = data.split("\n");
+	for (uint i = 0; i < lines.length(); i++) {
+		string ln = lines[i].trim_whitespace();
+		if (ln == "") continue;
+		int bar = ln.find("|");
+		if (bar <= 0) continue;
+		g_sub_times.insert_last(parse_int(ln.substr(0, bar)));
+		g_sub_lines.insert_last(ln.substr(bar + 1));
+	}
+	return g_sub_times.length() > 0;
+}
+
+void subs_begin() {
+	g_sub_idx = 0;
+	g_sub_start = ticks();
+	g_sub_active = true;
+}
+
+void subs_tick() {
+	if (!g_sub_active) return;
+	uint64 el = ticks() - g_sub_start;
+	while (g_sub_idx < int(g_sub_times.length()) && el >= uint64(g_sub_times[g_sub_idx])) {
+		say_seq(g_sub_lines[g_sub_idx]);
+		g_sub_idx++;
+	}
+	if (g_sub_idx >= int(g_sub_times.length())) g_sub_active = false;
+}
+
+void subs_end() { g_sub_active = false; }
 
 // 原版的几路循环音：水、憋气、机器嗡鸣、逃生警报
 void tick_audio_loops() {
@@ -2329,8 +2373,12 @@ void main() {
 	narrate_stop(logo_slot);
 	tg_clear();
 	int story_slot = -1;
-	if (file_exists("sounds/trailers/storyline.mp3"))
-		story_slot = narrate_start("sounds/trailers/storyline.mp3", g_lang == 1 ? story_zh() : "");
+	bool timed_subs = false;
+	if (g_lang == 1 && subs_load("subtitles/storyline_zh.txt")) timed_subs = true;
+	if (file_exists("sounds/trailers/storyline.mp3")) {
+		story_slot = narrate_start("sounds/trailers/storyline.mp3", "");
+		if (timed_subs) subs_begin();
+	}
 	if (story_slot < 0)
 		say(T(intro_audio_text(), intro_audio_zh()), true);
 	say(T("Press space or enter to skip.", "按空格或回车跳过。"), true);
@@ -2341,12 +2389,15 @@ void main() {
 		touch_housekeep();
 		tg_tick();
 		speech_tick();
+		subs_tick();
 		if (key_pressed(KEY_SPACE) || key_pressed(KEY_RETURN) || key_pressed(KEY_ESCAPE)) break;
 		if (tg_pending() > 0) break;
 		if (story_slot >= 0 && !narrate_playing(story_slot)) break;
 	}
+	subs_end();
 	narrate_stop(story_slot);
 	tg_clear();
+	audio_stop_all();
 	main_menu();
 	music_stop();
 }
